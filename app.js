@@ -167,6 +167,7 @@ function syncTabs(){
 }
 function go(view, push){
   if (S.view===view && !push) return;
+  try{ if ($('#sheet').classList.contains('on')) closePlanSheet(); }catch(e){}
   S.view = view;
   if (push!==false){ navStack.push(view); try{ history.pushState({n:navStack.length}, '', '#'+view); }catch(e){} }
   show();
@@ -388,6 +389,7 @@ function renderDetail(){
    +   '</div>'
    +   '<p class="pg-foot">※ 선택약정(25% 요금할인) 개통은 보통 M+3개월(93~125일) 이후 변경 가능합니다. 통신사 정책 및 일부 특수 요금제에 따라 달라질 수 있으니 정확한 기준은 1566-6656 또는 통신사 고객센터에서 확인해 주세요.</p>'
    + '</div>'
+   + (d.dp ? '<div class="dp-note"><b>⚠️ DP(전시)모델 안내</b><p>휴대폰 시연 모델로 사용되었던 단말기이나, 실개통은 안 된 <b>미개통 모델</b>입니다. 주문하시기 전에 꼭 실물 사진을 보시고 주문하셔야 합니다. <b>개통 전 반품은 가능하나, 개통 후 취소는 절대 불가</b>하오니 주의하시기 바랍니다.</p></div>' : '')
    + '<div class="notice" style="margin-top:12px"><span><b>개통 안내</b> — <b>기기변경</b>은 평일 접수 기준 <b>당일 개통</b>이 진행됩니다. <b>번호이동</b>은 통신사 전산·물량 상황에 따라 개통이 다소 지연될 수 있으며 <b>최대 10일가량</b> 소요될 수 있습니다. 주문 후 이명호 팀장이 1566-6656로 연락드려 조건을 확인합니다.</span></div>'
    + (d.kids ? '<div class="kids-box"><div class="kb-head"><b>U+키즈폰 결합 조건부 추가 할인</b><span class="kb-badge">최대 +32만 원</span></div>'
    +   '<p>010 신규가입 + 청소년요금제(28군 주니어) + 공통지원금 개통 + <b>당월 내 결합 완료</b> 조건을 모두 충족하면 <b>청소년결합 +12만 원</b>, <b>키즈폰활성화 +20만 원</b>이 더해져 최대 <b>+32만 원</b> 추가 할인이 적용됩니다.</p>'
@@ -454,7 +456,7 @@ function paintDetail(){
     $('#discNote').textContent = '신규가입 조건은 통신사 정책에 따른 공통지원금 기준입니다. 표에 없는 가입유형은 재고 없음으로 표시됩니다.';
   }
   var p = planOf(d, o.planIdx);
-  var rec = isRecPlan(d.tel, p, d);
+  var rec = o.planIdx === promoIdx(d);
   $('#planVal').textContent = p ? p[1] : '';
   $('#planName').textContent = p ? p[1] : '';
   $('#planPrice').textContent = p ? won(p[2]) : '';
@@ -553,7 +555,7 @@ function renderPlanRows(q){
   var rows = idxs.filter(function(i){ return list[i] && (!q || list[i][1].replace(/\s+/g,'').toLowerCase().indexOf(q)>=0); })
     .map(function(i){
       var p = list[i];
-      var rec = isRecPlan(d.tel, p, d);
+      var rec = i === promoIdx(d);
       return '<button class="plan-row'+(i===o.planIdx?' on':'')+(rec?' rec':'')+'" data-act="set-plan" data-i="'+i+'">'
         + '<span class="n">'+esc(p[1])+'</span>'
         + (rec ? '<span class="plan-rec">추천</span>' : '')
@@ -627,7 +629,10 @@ function renderCheckout(){
   +     '<span>[필수] 개인정보 수집·이용 동의 (성명, 생년월일, 연락처 / 통신서비스 가입 및 개통 목적)</span></label>'
   +   '<label class="check" data-ck="2"><input type="checkbox" id="coAgree2"><span class="mk"><svg><use href="#i-check"/></svg></span>'
   +     '<span>[필수] 단말기 할인·할부 조건 및 청약철회 안내 확인 (공통지원금·직영점할인 6개월 유지, 24개월 약정)</span></label>'
-  +   '<span class="err" id="coAgreeErr">필수 동의 2항목에 동의해 주세요.</span>'
+  +   '<label class="check" data-ck="3"><input type="checkbox" id="coAgree3"><span class="mk"><svg><use href="#i-check"/></svg></span>'
+  +     '<span>[필수] 개인정보 제3자 제공 동의 (이동통신사 / 통신서비스 가입·번호이동·기기변경 개통 접수 및 심사)</span></label>'
+  +   '<span class="err" id="coAgreeErr">필수 동의 3항목에 동의해 주세요.</span>'
+  +   '<div class="consent-links"><button type="button" data-modal="terms">이용약관</button><button type="button" data-modal="privacy">개인정보처리방침</button></div>'
   + '</div>'
   + '<div class="dock" style="margin:16px -16px 0">'
   +   '<div class="p"><div class="lb">할부원금</div><div class="v">'+num(q.devicePay)+'원</div><div class="m">월 '+num(q.monthly)+'원</div></div>'
@@ -652,21 +657,22 @@ function bindCheckout(){
     ic.checked = !ic.checked;
     iw.classList.toggle('on', ic.checked);
   });
-  var a1 = $('#coAgree1'), a2 = $('#coAgree2'), all = $('#coAll');
+  var a1 = $('#coAgree1'), a2 = $('#coAgree2'), a3 = $('#coAgree3'), all = $('#coAll');
   function refresh(){
     var w = $('#allWrap');
-    $('#allWrap').classList.toggle('on', a1.checked && a2.checked);
-    all.checked = a1.checked && a2.checked;
-    if (a1.checked && a2.checked) $('#coAgreeErr').classList.remove('show');
+    var okAll = a1.checked && a2.checked && a3.checked;
+    $('#allWrap').classList.toggle('on', okAll);
+    all.checked = okAll;
+    if (a1.checked && a2.checked && a3.checked) $('#coAgreeErr').classList.remove('show');
     $$('#agreePanel .check[data-ck]').forEach(function(l){
       var inp = l.querySelector('input'); l.classList.toggle('on', inp.checked);
     });
   }
-  [a1,a2].forEach(function(i){ i.addEventListener('change', refresh); });
+  [a1,a2,a3].forEach(function(i){ i.addEventListener('change', refresh); });
   $('#allWrap').addEventListener('click', function(e){
     e.preventDefault();
-    var next = !(a1.checked && a2.checked);
-    a1.checked = next; a2.checked = next; refresh();
+    var next = !(a1.checked && a2.checked && a3.checked);
+    a1.checked = next; a2.checked = next; a3.checked = next; refresh();
   });
   $('#coForm').addEventListener('submit', submitOrder);
 }
@@ -681,7 +687,7 @@ function submitOrder(e){
   var birth = $('#coBirth').value.trim();
   var receipt = ($$('input[name=receipt]').filter(function(i){ return i.checked; })[0]||{}).value || '택배';
   var branch = $('#coBranch') ? $('#coBranch').value : '';
-  var a1 = $('#coAgree1').checked, a2 = $('#coAgree2').checked;
+  var a1 = $('#coAgree1').checked, a2 = $('#coAgree2').checked, a3 = $('#coAgree3').checked;
   var bad = false;
   function mark(id, errId, cond){
     var inp = $(id), err = $(errId);
@@ -691,7 +697,7 @@ function submitOrder(e){
   mark('#coPhone','#coPhoneErr', /^01[016789]\d{7,8}$/.test(phone));
   mark('#coBirth','#coBirthErr', /^[0-9]{6}$/.test(birth));
   if (receipt==='지점') mark('#coBranch','#coBranchErr', !!branch);
-  if (!(a1&&a2)){ bad = true; $('#coAgreeErr').classList.add('show'); } else { $('#coAgreeErr').classList.remove('show'); }
+  if (!(a1&&a2&&a3)){ bad = true; $('#coAgreeErr').classList.add('show'); } else { $('#coAgreeErr').classList.remove('show'); }
   if (bad){
     var firstBad = $('.input.bad') || $('#agreePanel');
     if (firstBad) firstBad.scrollIntoView({behavior:'smooth', block:'center'});
