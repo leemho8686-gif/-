@@ -39,6 +39,47 @@ function promoIdx(d){
   return 0;
 }
 function availIdx(d){ return d.plans; }
+
+/* ---------- 재고 · 용량별 단가 ---------- */
+var REC_PRICE = {'SKT':109000,'KT':110000,'LGU+':115000};
+function gpo(g, order){ return (g && typeof g==='object') ? (g[order]||0) : (g||0); }
+function recTier(d){
+  for (var i=0;i<d.tiers.length;i++){ if (d.tiers[i][0]===REC_PRICE[d.tel]) return d.tiers[i]; }
+  return null;
+}
+function capInfo(d, capIdx){
+  var t = recTier(d);
+  if (!t || !t[4]) return null;
+  return t[4][capIdx] || t[4][0] || null;
+}
+function stockMap(d, capIdx){
+  if (!d.stock) return null;
+  var c = d.caps[capIdx];
+  if (!c) return null;
+  return d.stock[String(c[0])] || {};
+}
+function colorQty(d, capIdx, colorName){
+  var m = stockMap(d, capIdx);
+  if (!m) return null;
+  return m[colorName] || 0;
+}
+function capQty(d, capIdx){
+  var m = stockMap(d, capIdx);
+  if (!m) return null;
+  var s = 0; for (var k in m) s += (m[k]||0);
+  return s;
+}
+function capHasOrder(d, capIdx){
+  var ci = capInfo(d, capIdx);
+  if (!ci) return true;
+  for (var k in ci[1]) { if (typeof ci[1][k]==='number') return true; }
+  return false;
+}
+function capOK(d, capIdx){
+  if (capQty(d, capIdx)===0) return false;
+  return capHasOrder(d, capIdx);
+}
+function qtyLabel(n){ return n===null ? '' : (n>0 ? String(n) : '재고없음'); }
 function tierOf(d, price){
   var t = d.tiers, best = null, low = null;
   for (var i=0;i<t.length;i++){
@@ -57,20 +98,39 @@ function quote(d, o){
   var p = planOf(d, o.planIdx) || plans(d.tel)[0];
   var capPrice = (d.caps[o.capIdx]||d.caps[0])[1];
   var t = tierOf(d, p[2]);
-  var gp = t ? t[1] : 0;
-  var pp = (t && t[2]) ? (t[2][o.order]||0) : 0;
+  var gp = t ? gpo(t[1], o.order) : 0;
+  var pp = (t && t[2]) ? t[2][o.order] : 0;
   var ps = (t && t[3]) ? (t[3][o.order]||0) : 0;
+  var ci = capInfo(d, o.capIdx);
+  if (ci){
+    gp = gpo(ci[0], o.order);
+    pp = ci[1] ? ci[1][o.order] : 0;
+    ps = ci[2] ? (ci[2][o.order]||0) : 0;
+  }
+  var colr = d.colors[o.colorIdx] || d.colors[0] || [];
+  var qty = colorQty(d, o.capIdx, colr[1]);
+  var oos = (typeof pp !== 'number') || qty === 0;
+  if (oos){ pp = 0; ps = 0; }
   var devicePay = o.disc==='selective' ? Math.max(0, capPrice - ps) : Math.max(0, capPrice - gp - pp);
   var billCut = o.disc==='selective' ? Math.round(p[2]*0.25) : 0;
   var mInst = o.halbu==='24' ? installment(devicePay, 24) : 0;
   return {
-    plan:p, capPrice:capPrice, gp:gp, pp:pp, ps:ps, devicePay:devicePay,
+    plan:p, capPrice:capPrice, gp:gp, pp:pp, ps:ps, devicePay:devicePay, oos:oos, qty:qty,
     bill:p[2], billCut:billCut, mInst:mInst, monthly:p[2]-billCut+mInst,
-    rate: capPrice>0 ? Math.round((1-devicePay/capPrice)*100) : 0
+    rate: oos||capPrice<=0 ? 0 : Math.round((1-devicePay/capPrice)*100)
   };
 }
+function pickColor(d, capIdx, cur){
+  var list = d.colors || [];
+  if (!list.length) return 0;
+  if ((colorQty(d, capIdx, (list[cur]||[])[1])||0) > 0) return cur;
+  for (var i=0;i<list.length;i++){ if ((colorQty(d, capIdx, list[i][1])||0) > 0) return i; }
+  return Math.min(cur, list.length-1);
+}
 function defOpt(d){
-  return { capIdx:0, colorIdx:0, order:ORDER_CODE[d.order]||'PORT', planIdx:promoIdx(d), disc:'public', halbu:'24' };
+  var capIdx = 0;
+  for (var i=0;i<d.caps.length;i++){ if (capOK(d,i)){ capIdx = i; break; } }
+  return { capIdx:capIdx, colorIdx:pickColor(d, capIdx, 0), order:ORDER_CODE[d.order]||'PORT', planIdx:promoIdx(d), disc:'public', halbu:'24' };
 }
 
 /* ---------- state ---------- */
@@ -143,14 +203,15 @@ function cardHTML(d, idx){
   var o = defOpt(d);
   if (S.order!=='ALL') o.order = S.order;
   var q = quote(d, o);
-  var img = './assets/card/'+d.id+'.webp';
-  var hot = q.rate>=80;
-  return '<button class="card" data-act="open-dev" data-id="'+d.id+'">'
+  var img = './'+(d.img||('assets/card/'+d.id+'.webp'));
+  var hot = !q.oos && q.rate>=80;
+  return '<button class="card'+(q.oos?' is-oos':'')+'" data-act="open-dev" data-id="'+d.id+'">'
     + '<div class="card-media">'
     +   '<img src="'+img+'" alt="'+esc(d.name)+'" loading="lazy" decoding="async">'
     +   '<span class="card-tag car" style="background:'+CAR_COLOR[d.tel]+'">'+TEL_LABEL[d.tel]+'</span>'
+    +   (q.oos ? '<span class="card-oos">재고 없음</span>' : '')
     +   (hot ? '<span class="card-rate">'+q.rate+'%</span>' : '')
-    + '</div>'
+    + '</div>
     + '<div class="card-name">'+esc(d.name)+'</div>'
     + '<div class="card-dots">'+d.colors.slice(0,5).map(function(c){
           return '<span class="dot" style="background:'+c[0]+'" title="'+esc(c[1])+'"></span>';
@@ -159,10 +220,10 @@ function cardHTML(d, idx){
     +   '<div class="crow"><span>출고가</span><b>'+num(q.capPrice)+'</b></div>'
     +   '<div class="crow minus"><span>공통지원금</span><b>'+minus(q.gp)+'</b></div>'
     +   '<div class="crow minus"><span>메카폰직영점할인</span><b>'+minus(q.pp)+'</b></div>'
-    +   '<div class="crow total"><span>할부원금</span><b>'+num(q.devicePay)+'<em>원</em></b></div>'
+    +   '<div class="crow total"><span>할부원금</span><b>'+(q.oos ? '<span class="oos-txt">재고 없음</span>' : num(q.devicePay)+'<em>원</em>')+'</b></div>'
     + '</div>'
     + '<div class="card-plan"><span>'+esc(q.plan[1])+'</span><b>'+num(q.plan[2])+'</b></div>'
-    + '<div class="card-month">월 납부 <b>'+num(q.monthly)+'원</b> · 24개월</div>'
+    + (q.oos ? '<div class="card-month">입고 시 안내</div>' : '<div class="card-month">월 납부 <b>'+num(q.monthly)+'원</b> · 24개월</div>')
     + '</button>';
 }
 function norm(s){
@@ -188,7 +249,7 @@ function renderGrid(){
   $('#listTitle').textContent = S.tel==='ALL' ? '이달의 특가폰' : telTxt+' 특가';
   $('#listSub').textContent = (S.order==='ALL' ? '가입유형별 최저 조건' : ORDER_LABEL[S.order]+' 조건')
     + ' 기준, 할부원금이 낮은 순으로 보여드립니다.';
-  $('#listNote').textContent = '표시 금액은 출고가 – 공통지원금 – 메카폰직영점할인 = 할부원금(단말기 실구매가)이며, 24개월 할부 시 연 5.9% 할부수수료가 적용됩니다. 기준 요금제는 개통일 포함 6개월 유지 조건입니다.';
+  $('#listNote').textContent = '표시 금액은 출고가 – 공통지원금 – 메카폰직영점할인 = 할부원금(단말기 실구매가)이며, 24개월 할부 시 연 5.9% 할부수수료가 적용됩니다. 기준 요금제는 개통일 포함 6개월 유지 조건입니다. 재고는 12월 15일 단가표·통신사 재고표 기준이며, 재고가 없는 용량·색상은 "재고없음"으로 표시됩니다.';
 }
 function renderDeals(){
   var list = DEVS.map(function(d){ var o=defOpt(d); return {d:d, q:quote(d,o)}; })
@@ -251,7 +312,7 @@ function priceBoxHTML(d, q, o){
     rows += '<div class="rc-row minus"><span>선택약정 25% (요금할인)</span><b>'+minus(q.billCut)+' /월</b></div>';
     if (q.ps) rows += '<div class="rc-row minus"><span>직영점 추가지원</span><b>'+minus(q.ps)+'</b></div>';
   }
-  rows += '<div class="rc-row rct"><span>할부원금 <span class="sub">(단말기 실구매가)</span></span><b>'+num(q.devicePay)+'<small>원</small></b></div>';
+  rows += '<div class="rc-row rct"><span>할부원금 <span class="sub">(단말기 실구매가)</span></span><b>'+(q.oos ? '<span class="oos-txt" style="font-size:18px">재고 없음</span>' : num(q.devicePay)+'<small>원</small>')+'</b></div>';
 
   var month = '<div class="rc-month">'
     + '<div class="rc-row"><span>월 요금제</span><b>'+num(q.bill)+'<small>원</small></b></div>'
@@ -302,6 +363,7 @@ function renderDetail(){
    + '<div class="opt"><div class="opt-head"><span class="lb">할부</span></div>'
    +   '<div class="chips" id="halbuChips"></div></div>'
    + '<div id="rcBox"></div>'
+   + '<div class="oos-box hide" id="oosBox"><b>재고 없음</b><span>선택하신 용량·색상·가입유형은 현재 재고가 없습니다. 다른 용량·색상·가입유형을 선택하시거나 1566-6656로 입고 문의해 주세요.</span></div>'
    + '<div class="plan-guide" aria-label="요금제 유지 및 변경 안내">'
    +   '<div class="pg-head"><b>공통지원금 요금제 유지 · 변경 안내</b><span class="pg-badge">180일(6개월) 유지</span></div>'
    +   '<ul class="pg-list">'
@@ -320,7 +382,7 @@ function renderDetail(){
    + '</div>'
    + '</div>'
    + '<div class="dock"><div class="p"><div class="lb">할부원금 (단말기 실구매가)</div><div class="v" id="dockPrice"></div><div class="m" id="dockMonth"></div></div>'
-   +   '<button class="btn btn-red" data-act="checkout">주문 신청</button></div>';
+   +   '<button class="btn btn-red" id="orderBtn" data-act="checkout">주문 신청</button></div>';
   $('#detailBody').innerHTML = body;
   paintDetail();
 }
@@ -329,10 +391,10 @@ function paintDetail(){
   var col = d.colors[o.colorIdx] || d.colors[0];
   var gi = $('#dImg');
   if (gi){
-    var n = Math.max(1, d.colors.length), ci = Math.min(o.colorIdx, n-1);
+    var n = Math.max(1, d.frames||d.colors.length), ci = Math.min(o.colorIdx, n-1);
     gi.style.backgroundImage = 'url(./assets/'+d.sprite+')';
-    gi.style.backgroundSize = (n*100)+'% 100%';
-    gi.style.backgroundPosition = (n>1 ? (ci/(n-1)*100) : 0)+'% 50%';
+    gi.style.backgroundSize = (n>1 ? (n*100)+'% 100%' : '100% 100%');
+    gi.style.backgroundPosition = (n>1 ? (ci/(n-1)*100) : 50)+'% 50%';
   }
   var tids = d.telIds || {};
   var telKeys = ['SKT','LGU+','KT'].filter(function(k){ return tids[k]; });
@@ -347,24 +409,35 @@ function paintDetail(){
   $('#dCapLine').textContent = '출고가 ' + won(d.caps[o.capIdx][1]) + ' · 메카폰 온라인직영점';
   $('#capChips').innerHTML = d.caps.map(function(c,i){
     var lbl = (c[0]>=1000 ? (c[0]/1000)+'TB' : c[0]+'GB');
-    return '<button class="chip'+(i===o.capIdx?' on':'')+'" data-act="set-cap" data-i="'+i+'">'+lbl+'</button>';
+    var tot = capQty(d, i), ok = capOK(d, i);
+    return '<button class="chip'+(i===o.capIdx?' on':'')+(ok?'':' dim')+'" data-act="set-cap" data-i="'+i+'">'
+      + lbl
+      + (tot===null ? '' : '<span class="chip-qty'+(tot>0?'':' oos')+'">'+qtyLabel(tot)+'</span>')
+      + '</button>';
   }).join('');
-  $('#colorVal').textContent = col ? col[1] : '';
+  $('#colorVal').textContent = col ? col[1] + (function(){ var q=colorQty(d,o.capIdx,col?col[1]:''); return q===null?'':' · '+(q>0?q+'개':'재고없음'); })() : '';
   $('#colorChips').innerHTML = d.colors.map(function(c,i){
-    return '<button class="chip'+(i===o.colorIdx?' on':'')+'" data-act="set-color" data-i="'+i+'" style="padding:0 10px;gap:7px">'
-      + '<span class="swatch'+(i===o.colorIdx?' on':'')+'" style="background:'+c[0]+'"></span>'+esc(c[1])+'</button>';
+    var q = colorQty(d, o.capIdx, c[1]);
+    return '<button class="chip'+(i===o.colorIdx?' on':'')+(q===0?' dim':'')+'" data-act="set-color" data-i="'+i+'" style="padding:0 10px;gap:7px">'
+      + '<span class="swatch'+(i===o.colorIdx?' on':'')+'" style="background:'+c[0]+'"></span>'+esc(c[1])
+      + (q===null ? '' : '<span class="chip-qty'+(q>0?'':' oos')+'">'+(q>0? q+'개' : '재고없음')+'</span>')
+      + '</button>';
   }).join('');
   $('#orderChips').innerHTML = ['PORT','UPGRADE','NEW'].map(function(k){
-    return '<button class="chip'+(o.order===k?' on':'')+'" data-act="set-order" data-o="'+k+'">'+ORDER_LABEL[k]+'</button>';
+    var ci = capInfo(d, o.capIdx);
+    var pp = ci ? ci[1][k] : 0;
+    var bad = (typeof pp !== 'number');
+    return '<button class="chip'+(o.order===k?' on':'')+(bad?' dim':'')+'" data-act="set-order" data-o="'+k+'">'+ORDER_LABEL[k]
+      + (bad ? '<span class="chip-qty oos">재고없음</span>' : '') + '</button>';
   }).join('');
   $('#discChips').innerHTML = [['public','공통지원금'],['selective','선택약정 25%']].map(function(x){
     return '<button class="chip'+(o.disc===x[0]?' on':'')+'" data-act="set-disc" data-d="'+x[0]+'">'+x[1]+'</button>';
   }).join('');
   $('#discNote').textContent = o.disc==='public'
     ? '통신사 공통지원금과 메카폰직영점할인을 출고가에서 바로 차감합니다. (중복 불가)'
-    : '기본료 25%를 매달 할인합니다. 단말기 할인은 적용되지 않습니다.';
-  if (o.order==='NEW'){
-    $('#discNote').textContent = '신규가입은 통신사 정책상 직영점할인이 적용되지 않아 공통지원금만 반영됩니다. 정확한 조건은 1566-6656 상담으로 안내드립니다.';
+    : '선택약정은 요금제 25%만 매달 할인되고, 단말기 할인(공통지원금·직영점할인)은 적용되지 않습니다.';
+  if (o.order==='NEW' && o.disc==='public'){
+    $('#discNote').textContent = '신규가입 조건은 통신사 정책에 따른 공통지원금 기준입니다. 표에 없는 가입유형은 재고 없음으로 표시됩니다.';
   }
   var p = planOf(d, o.planIdx);
   var rec = isRecPlan(d.tel, p);
@@ -377,8 +450,16 @@ function paintDetail(){
     return '<button class="chip'+(o.halbu===x[0]?' on':'')+'" data-act="set-halbu" data-h="'+x[0]+'">'+x[1]+'</button>';
   }).join('');
   $('#rcBox').innerHTML = priceBoxHTML(d, q, o);
-  $('#dockPrice').textContent = won(q.devicePay);
-  $('#dockMonth').textContent = (o.halbu==='24' ? '월 '+won(q.monthly)+' · 24개월' : '일시불 · 월 '+won(q.monthly));
+  var oosBox = $('#oosBox');
+  if (oosBox) oosBox.classList.toggle('hide', !q.oos);
+  var ob = $('#orderBtn');
+  if (ob){
+    ob.disabled = !!q.oos;
+    ob.classList.toggle('is-disabled', !!q.oos);
+    ob.textContent = q.oos ? '재고 없음 · 주문 불가' : '주문 신청';
+  }
+  $('#dockPrice').textContent = q.oos ? '재고 없음' : won(q.devicePay);
+  $('#dockMonth').textContent = q.oos ? '입고 시 안내' : (o.halbu==='24' ? '월 '+won(q.monthly)+' · 24개월' : '일시불 · 월 '+won(q.monthly));
 }
 function switchTel(id){
   var cur = dev(S.devId), next = dev(id);
@@ -448,7 +529,7 @@ function renderCheckout(){
   var p = q.plan;
   var body = ''
   + '<div class="sum">'
-  +   '<img src="./assets/card/'+d.id+'.webp" alt="">'
+  +   '<img src="./'+(d.img||('assets/card/'+d.id+'.webp'))+'" alt="">'
   +   '<div style="min-width:0"><div class="n">'+esc(d.name)+'</div>'
   +     '<div class="o">'+TEL_LABEL[d.tel]+' · '+ORDER_LABEL[o.order]+' · '+capLbl+' · '+esc(col?col[1]:'')+'<br>'
   +       esc(p[1])+' '+num(p[2])+'원 · '+(o.disc==='public'?'공통지원금':'선택약정 25%')+' · '+(o.halbu==='24'?'24개월':'일시불')+'</div></div>'
@@ -542,6 +623,7 @@ function digits(s){ return String(s||'').replace(/\D/g,''); }
 function submitOrder(e){
   e.preventDefault();
   var d = dev(S.devId), o = S.opt, q = quote(d, o);
+  if (q.oos){ toast('재고가 없는 조합입니다. 용량·색상·가입유형을 확인해 주세요'); return; }
   var name = $('#coName').value.trim();
   var phone = digits($('#coPhone').value);
   var birth = $('#coBirth').value.trim();
@@ -714,13 +796,16 @@ document.addEventListener('click', function(e){
   if (act==='open-dev'){ openDevice(t.dataset.id); return; }
   if (act==='set-tel'){ switchTel(t.dataset.id); return; }
   if (act==='set-color'){ S.opt.colorIdx = +t.dataset.i; paintDetail(); return; }
-  if (act==='set-cap'){ S.opt.capIdx = +t.dataset.i; paintDetail(); return; }
+  if (act==='set-cap'){ S.opt.capIdx = +t.dataset.i; S.opt.colorIdx = pickColor(dev(S.devId), S.opt.capIdx, S.opt.colorIdx); paintDetail(); return; }
   if (act==='set-order'){ S.opt.order = t.dataset.o; $('#dSub').textContent = TEL_LABEL[dev(S.devId).tel]+' · '+ORDER_LABEL[S.opt.order]; paintDetail(); return; }
   if (act==='set-disc'){ S.opt.disc = t.dataset.d; renderDetail(); window.scrollTo(0, window.scrollY); return; }
   if (act==='set-halbu'){ S.opt.halbu = t.dataset.h; paintDetail(); return; }
   if (act==='open-plan'){ openPlanSheet(); return; }
   if (act==='set-plan'){ S.opt.planIdx = +t.dataset.i; closePlanSheet(); paintDetail(); return; }
-  if (act==='checkout'){ renderCheckout(); go('checkout'); return; }
+  if (act==='checkout'){
+    if (quote(dev(S.devId), S.opt).oos){ toast('선택하신 용량·색상·가입유형은 재고가 없습니다'); return; }
+    renderCheckout(); go('checkout'); return;
+  }
   if (act==='back'){ back(); return; }
   if (act==='faq'){ t.parentNode.classList.toggle('open'); return; }
   if (act==='faq-cat'){ S.faqCat = t.dataset.c; renderFaq(); return; }
@@ -770,9 +855,9 @@ function heroArt(){
   pairs.forEach(function(pr){
     var el = document.querySelector(pr[0]), d = dev(pr[1]);
     if (!el || !d) return;
-    var n = Math.max(1, d.colors.length);
+    var n = Math.max(1, d.frames||d.colors.length);
     el.style.backgroundImage = 'url(./assets/'+d.sprite+')';
-    el.style.backgroundSize = (n*100)+'% 100%';
+    el.style.backgroundSize = (n>1 ? (n*100)+'% 100%' : '100% 100%');
     el.style.backgroundPosition = '0% 50%';
   });
 }

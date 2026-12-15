@@ -151,6 +151,20 @@ s{text-decoration-thickness:1px}
 .card-tag.car{letter-spacing:.03em}
 .card-tag.hot{background:var(--brand)}
 .card-rate{position:absolute;top:7px;right:7px;font-size:10px;font-weight:800;color:var(--brand-deep);background:#fff2d0;border-radius:6px;padding:3px 6px}
+.card-oos{position:absolute;top:7px;right:7px;font-size:10px;font-weight:800;letter-spacing:-0.01em;color:#fff;background:rgba(24,24,28,.82);border-radius:6px;padding:3px 7px;backdrop-filter:blur(3px)}
+.card.is-oos{opacity:.94}
+.card.is-oos .card-media img{filter:grayscale(.55);opacity:.82}
+.oos-txt{font-size:12px;font-weight:800;color:#8a8a92}
+.chip-qty{font-size:11px;font-weight:800;color:var(--muted);margin-left:2px}
+.chip-qty.oos{color:#a0442f}
+.chip.on .chip-qty{color:var(--brand-deep)}
+.chip.dim{opacity:.55}
+.btn.is-disabled,.btn[disabled]{background:#c9c9cf;color:#fff;cursor:not-allowed;filter:none}
+.btn.is-disabled:active,.btn[disabled]:active{transform:none}
+.oos-box{display:flex;flex-direction:column;gap:4px;margin-top:10px;padding:12px 14px;border-radius:12px;border:1px solid #e6c3b8;background:#fbeee9;color:#8a3a20}
+.oos-box b{font-size:13px;font-weight:800}
+.oos-box span{font-size:12px;line-height:1.45;font-weight:600}
+@media (prefers-color-scheme: dark){ .oos-box{background:#2a1d19;border-color:#4a2f26;color:#f0b9a4} }
 .card-name{font-size:13.5px;font-weight:800;letter-spacing:-0.03em;line-height:1.25;margin-top:1px}
 .card-dots{display:flex;gap:3px;align-items:center}
 .card-order{margin-left:auto;font-size:9.5px;font-weight:800;color:var(--muted);letter-spacing:-0.01em}
