@@ -18,10 +18,24 @@ function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,
 function dev(id){ return DEVS.filter(function(d){ return d.id===id; })[0]; }
 function plans(tel){ return PLAN[tel]||[]; }
 function planOf(d, idx){ return plans(d.tel)[idx]; }
+function isRecPlan(tel, p){
+  if (!p) return false;
+  if (tel==='SKT') return p[2]===109000;
+  if (tel==='KT') return p[2]===110000;
+  if (tel==='LGU+') return p[2]===115000;
+  return false;
+}
 function promoIdx(d){
   var list = plans(d.tel);
-  for (var i=0;i<list.length;i++){ if (list[i][0]===d.promo) return i; }
-  for (var j=0;j<d.plans.length;j++){ if (list[d.plans[j]]) return d.plans[j]; }
+  for (var i=0;i<list.length;i++){
+    if (list[i][0]===d.promo && isRecPlan(d.tel, list[i])) return i;
+  }
+  for (var j=0;j<d.plans.length;j++){
+    var p = list[d.plans[j]];
+    if (isRecPlan(d.tel, p)) return d.plans[j];
+  }
+  for (var k=0;k<list.length;k++){ if (list[k][0]===d.promo) return k; }
+  for (var m=0;m<d.plans.length;m++){ if (list[d.plans[m]]) return d.plans[m]; }
   return 0;
 }
 function availIdx(d){ return d.plans; }
@@ -407,13 +421,6 @@ function openPlanSheet(){
 }
 function closePlanSheet(){
   $('#sheetMask').classList.remove('on'); $('#sheet').classList.remove('on');
-}
-function isRecPlan(tel, p){
-  if (!p) return false;
-  if (tel==='SKT') return p[2]===109000;
-  if (tel==='KT') return p[2]===110000;
-  if (tel==='LGU+') return p[2]===115000;
-  return false;
 }
 function renderPlanRows(q){
   var d = dev(S.devId), o = S.opt;
