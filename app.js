@@ -284,7 +284,7 @@ function renderDetail(){
    +   '<div class="chips" id="discChips"></div>'
    +   '<p class="tiny" style="margin:7px 2px 0" id="discNote"></p></div>'
    + '<div class="opt"><div class="opt-head"><span class="lb">요금제</span><span class="val" id="planVal"></span></div>'
-   +   '<button class="plan-btn" data-act="open-plan"><span class="n" id="planName"></span><span class="p" id="planPrice"></span><svg><use href="#i-chev"/></svg></button></div>'
+   +   '<button class="plan-btn" id="planBtn" data-act="open-plan"><span class="n" id="planName"></span><span class="plan-rec hide" id="planRec">추천</span><span class="p" id="planPrice"></span><svg><use href="#i-chev"/></svg></button></div>'
    + '<div class="opt"><div class="opt-head"><span class="lb">할부</span></div>'
    +   '<div class="chips" id="halbuChips"></div></div>'
    + '<div id="rcBox"></div>'
@@ -353,9 +353,12 @@ function paintDetail(){
     $('#discNote').textContent = '신규가입은 통신사 정책상 직영점할인이 적용되지 않아 공통지원금만 반영됩니다. 정확한 조건은 1566-6656 상담으로 안내드립니다.';
   }
   var p = planOf(d, o.planIdx);
+  var rec = isRecPlan(d.tel, p);
   $('#planVal').textContent = p ? p[1] : '';
   $('#planName').textContent = p ? p[1] : '';
   $('#planPrice').textContent = p ? won(p[2]) : '';
+  $('#planBtn').classList.toggle('rec', rec);
+  $('#planRec').classList.toggle('hide', !rec);
   $('#halbuChips').innerHTML = [['cash','일시불'],['24','24개월']].map(function(x){
     return '<button class="chip'+(o.halbu===x[0]?' on':'')+'" data-act="set-halbu" data-h="'+x[0]+'">'+x[1]+'</button>';
   }).join('');
@@ -405,6 +408,13 @@ function openPlanSheet(){
 function closePlanSheet(){
   $('#sheetMask').classList.remove('on'); $('#sheet').classList.remove('on');
 }
+function isRecPlan(tel, p){
+  if (!p) return false;
+  if (tel==='SKT') return p[2]===109000;
+  if (tel==='KT') return p[2]===110000;
+  if (tel==='LGU+') return p[2]===115000;
+  return false;
+}
 function renderPlanRows(q){
   var d = dev(S.devId), o = S.opt;
   var list = plans(d.tel);
@@ -413,8 +423,11 @@ function renderPlanRows(q){
   var rows = idxs.filter(function(i){ return list[i] && (!q || list[i][1].replace(/\s+/g,'').toLowerCase().indexOf(q)>=0); })
     .map(function(i){
       var p = list[i];
-      return '<button class="plan-row'+(i===o.planIdx?' on':'')+'" data-act="set-plan" data-i="'+i+'">'
-        + '<span class="n">'+esc(p[1])+'</span><span class="p">'+num(p[2])+'원</span>'
+      var rec = isRecPlan(d.tel, p);
+      return '<button class="plan-row'+(i===o.planIdx?' on':'')+(rec?' rec':'')+'" data-act="set-plan" data-i="'+i+'">'
+        + '<span class="n">'+esc(p[1])+'</span>'
+        + (rec ? '<span class="plan-rec">추천</span>' : '')
+        + '<span class="p">'+num(p[2])+'원</span>'
         + '<svg class="tick"><use href="#i-check"/></svg></button>';
     }).join('');
   $('#sheetBody').innerHTML = rows || '<p class="tiny" style="padding:16px 8px">검색 결과가 없습니다.</p>';

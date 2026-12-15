@@ -346,6 +346,8 @@ textarea.input{height:auto;min-height:96px;padding:11px 12px;line-height:1.6;res
 .plan-row.on .p{color:var(--brand-deep)}
 .plan-row .tick{width:16px;height:16px;color:var(--brand);opacity:0;flex:0 0 auto}
 .plan-row.on .tick{opacity:1}
+.plan-rec{display:inline-flex;align-items:center;flex:0 0 auto;background:#dc2626;color:#fff;font-size:10px;font-weight:800;line-height:1;padding:3px 6px;border-radius:999px;letter-spacing:-.01em}
+.plan-row.rec .n,.plan-row.rec .p,.plan-btn.rec .n,.plan-btn.rec .p{color:#dc2626}
 
 /* order summary & done */
 .sum{display:flex;gap:11px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:11px;background:var(--surface)}
