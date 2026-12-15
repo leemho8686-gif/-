@@ -391,7 +391,8 @@ function renderDetail(){
    + '<div class="notice" style="margin-top:12px"><span><b>개통 안내</b> — <b>기기변경</b>은 평일 접수 기준 <b>당일 개통</b>이 진행됩니다. <b>번호이동</b>은 통신사 전산·물량 상황에 따라 개통이 다소 지연될 수 있으며 <b>최대 10일가량</b> 소요될 수 있습니다. 주문 후 이명호 팀장이 1566-6656로 연락드려 조건을 확인합니다.</span></div>'
    + (d.kids ? '<div class="kids-box"><div class="kb-head"><b>U+키즈폰 결합 조건부 추가 할인</b><span class="kb-badge">최대 +32만 원</span></div>'
    +   '<p>010 신규가입 + 청소년요금제(28군 주니어) + 공통지원금 개통 + <b>당월 내 결합 완료</b> 조건을 모두 충족하면 <b>청소년결합 +12만 원</b>, <b>키즈폰활성화 +20만 원</b>이 더해져 최대 <b>+32만 원</b> 추가 할인이 적용됩니다.</p>'
-   +   '<p class="kb-foot">결합하지 않거나 MNP·기기변경으로 개통하는 경우에는 기본 지원금만 적용됩니다. (지원금 조건 D+180일 유지)</p></div>' : '')
+   +   '<p class="kb-foot">결합하지 않거나 MNP·기기변경으로 개통하는 경우에는 기본 지원금만 적용됩니다. (지원금 조건 D+180일 유지)</p>'
+   +   '<p class="kb-foot" id="kidsRoom"></p></div>' : '')
    + '</div>'
    + '</div>'
    + '<div class="dock"><div class="p"><div class="lb">할부원금 (단말기 실구매가)</div><div class="v" id="dockPrice"></div><div class="m" id="dockMonth"></div></div>'
@@ -459,6 +460,11 @@ function paintDetail(){
   $('#planPrice').textContent = p ? won(p[2]) : '';
   $('#planBtn').classList.toggle('rec', rec);
   $('#planRec').classList.toggle('hide', !rec);
+  var kr = $('#kidsRoom');
+  if (kr){
+    var room = Math.max(0, q.capPrice - q.gp);
+    kr.textContent = '이 기종은 출고가 - 공통지원금 한도(' + won(room) + ')까지 적용되어, 현재 조건의 직영점할인은 ' + won(q.pp) + '입니다.';
+  }
   var pd = $('#planDesc');
   if (pd) pd.textContent = p && p[3] ? p[3] : '';
   var ot = $('#openTime');
