@@ -576,7 +576,7 @@ function renderCheckout(){
   + '<div class="sum">'
   +   '<img src="./'+(d.img||('assets/card/'+d.id+'.webp'))+'" alt="">'
   +   '<div style="min-width:0"><div class="n">'+esc(d.name)+'</div>'
-  +     '<div class="o">'+TEL_LABEL[d.tel]+' · '+ORDER_LABEL[o.order]+' · '+capLbl+' · '+esc(col?col[1]:'')+'<br>'
+  +     '<div class="o">'+TEL_LABEL[d.tel]+' · '+ORDER_LABEL[o.order]+' · '+capLbl+' · '+esc(col?col[1]:'')+'<br> '
   +       esc(p[1])+' '+num(p[2])+'원 · '+(o.disc==='public'?'공통지원금':'선택약정 25%')+' · '+(o.halbu==='24'?'24개월':'일시불')+'</div></div>'
   +   '<div class="pr"><b>'+num(q.devicePay)+'원</b><span>월 '+num(q.monthly)+'원</span></div>'
   + '</div>'
