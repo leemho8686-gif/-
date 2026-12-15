@@ -505,3 +505,7 @@ body.subpage footer.ft{display:none}
 .consent-links button{font-size:11px;font-weight:800;color:var(--brand-deep);background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 11px}
 
 .adv-note{margin:12px 0 0;font-size:11px;line-height:1.6;color:var(--muted)}
+
+.sheet-hd{position:relative}
+.sheet-x{position:absolute;right:-4px;top:-4px;width:32px;height:32px;border:0;background:#fff;color:var(--muted);border-radius:50%;display:grid;place-items:center}
+.sheet-x svg{width:16px;height:16px}

@@ -896,6 +896,8 @@ $('#q').addEventListener('input', function(e){ S.q = e.target.value; renderGrid(
 $('#qnaForm').addEventListener('submit', submitQna);
 $('#planQ').addEventListener('input', function(e){ renderPlanRows(e.target.value); });
 $('#sheetMask').addEventListener('click', closePlanSheet);
+if ($('#sheetClose')) $('#sheetClose').addEventListener('click', closePlanSheet);
+document.addEventListener('keydown', function(e){ if (e.key==='Escape' && $('#sheet').classList.contains('on')) closePlanSheet(); });
 $('#modalClose').addEventListener('click', closeModal);
 function closeDp(){ $('#dpModal').classList.remove('on'); }
 $('#dpClose').addEventListener('click', closeDp);
