@@ -205,6 +205,31 @@ function pushOrderIndex(no){
   lsSet('mp.orders', list.slice(0,20));
 }
 
+/* ---------- 주문 서버 (phonely 주문접수 API) ---------- */
+var API_EXEC = 'https://script.google.com/macros/s/AKfycbyqMoNA1qWlQU4ggUVhIBZO3gG0kedYgVsyjasRkvgYRbAnkpNLfhq71WUGTgHlm29_/exec';
+var IS_APP_VIEW = !(location.protocol==='https:' || location.protocol==='http:');
+var apiSeq = 0;
+function phoneDigits(s){ return String(s||'').replace(/[^0-9]/g,''); }
+function apiCall(action, params, cb){
+  var done = false;
+  function fin(res){ if (done) return; done = true; cb(res || {ok:false}); }
+  if (IS_APP_VIEW){
+    fetch('api/'+action, {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(params||{})})
+      .then(function(r){ return r.json(); }).then(fin)
+      .catch(function(){ fin({ok:false, error:'주문 서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.'}); });
+    return;
+  }
+  var name = 'mpApi'+(++apiSeq), s = document.createElement('script'), timer;
+  function drop(){ clearTimeout(timer); if (s.parentNode) s.parentNode.removeChild(s); try{ delete window[name]; }catch(e){ window[name] = null; } }
+  window[name] = function(res){ drop(); fin(res); };
+  timer = setTimeout(function(){ drop(); fin({ok:false, error:'주문 서버 응답이 없습니다. 잠시 후 다시 시도해 주세요.'}); }, 15000);
+  var p = params||{}, qs = 'action='+encodeURIComponent(action);
+  Object.keys(p).forEach(function(k){ qs += '&'+encodeURIComponent(k)+'='+encodeURIComponent(p[k]==null?'':p[k]); });
+  s.onerror = function(){ drop(); fin({ok:false, error:'주문 서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.'}); };
+  s.src = API_EXEC+'?'+qs+'&callback='+name;
+  document.head.appendChild(s);
+}
+
 /* ---------- device cards ---------- */
 function cardHTML(d, idx){
   var o = defOpt(d);
@@ -704,27 +729,41 @@ function submitOrder(e){
     toast('입력하지 않았거나 형식이 맞지 않는 항목이 있어요');
     return;
   }
-  var now = new Date();
   var pad = function(n){ return (n<10?'0':'')+n; };
-  var rnd = Math.random().toString(36).slice(2,6).toUpperCase();
-  var no = 'MP'+now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate())+'-'+rnd;
   var capLbl = d.caps[o.capIdx][0]>=1000 ? (d.caps[o.capIdx][0]/1000)+'TB' : d.caps[o.capIdx][0]+'GB';
   var col = d.colors[o.colorIdx]||d.colors[0];
-  var rec = {
-    no:no, at:now.toISOString(), atText: now.getFullYear()+'.'+pad(now.getMonth()+1)+'.'+pad(now.getDate())+' '+pad(now.getHours())+':'+pad(now.getMinutes()),
+  var payload = {
     name:name, phone:phone, birth:birth, receipt:receipt, branch:branch,
     internet: $('#coInternet').checked,
-    model:d.name, tel:d.tel, order:o.order, cap:capLbl, color:col?col[1]:'',
+    model:d.name, devId:d.id, tel:d.tel, order:o.order, cap:capLbl, color:col?col[1]:'',
     plan:q.plan[1], planPrice:q.bill, disc:o.disc, halbu:o.halbu,
     gp:q.gp, pp:q.pp, devicePay:q.devicePay, monthly:q.monthly,
-    status:'접수 완료'
+    ref:(document.referrer||'').slice(0,100)
   };
-  lsSet('mp.order.'+no, rec);
-  pushOrderIndex(no);
-  S.lastOrder = rec;
-  renderDone(rec);
-  go('done');
-  toast('주문 접수 완료 · '+no);
+  var btn = $('#coForm button[type=submit]');
+  if (btn){ btn.disabled = true; btn.textContent = '접수 중…'; }
+  apiCall('create', { data: JSON.stringify(payload) }, function(res){
+    if (btn){ btn.disabled = false; btn.textContent = '주문 접수'; }
+    if (!res || !res.ok){
+      toast((res && res.error) || '주문 접수에 실패했습니다. 잠시 후 다시 시도해 주세요.');
+      if (btn) btn.classList.add('bad');
+      return;
+    }
+    var rec = {
+      no:res.no, atText:res.at || '',
+      name:name, phone:phone, birth:birth, receipt:receipt, branch:branch,
+      internet: payload.internet,
+      model:d.name, tel:d.tel, order:o.order, cap:capLbl, color:col?col[1]:'',
+      plan:q.plan[1], planPrice:q.bill, disc:o.disc, halbu:o.halbu,
+      devicePay:q.devicePay, monthly:q.monthly, status:'접수 완료'
+    };
+    lsSet('mp.order.'+res.no, rec);
+    pushOrderIndex(res.no);
+    S.lastOrder = rec;
+    renderDone(rec);
+    go('done');
+    toast('주문 접수 완료 · '+res.no);
+  });
 }
 function renderDone(r){
   var body = ''
@@ -746,7 +785,7 @@ function renderDone(r){
   +   '<a class="btn btn-line btn-block" href="tel:15666656"><svg style="width:16px;height:16px"><use href="#i-phone"/></svg> 1566-6656 전화 상담</a>'
   +   '<button class="btn btn-line btn-block" data-go="home">홈으로</button>'
   + '</div>'
-  + '<div class="notice" style="margin-top:16px"><span><b>안내</b> — 이 화면은 새 온라인몰 시안입니다. 접수된 주문은 이 기기에만 저장되며 실제 개통·배송은 고객센터 확인 후 진행됩니다.</span></div>';
+  + '<div class="notice" style="margin-top:16px"><span><b>안내</b> — 접수된 주문은 담당자 확인 후 순차적으로 연락드립니다. 주문번호와 연락처 뒤 4자리로 <b>주문/배송조회</b>에서 어느 기기에서나 진행 상황을 확인하실 수 있습니다.</span></div>';
   $('#doneBody').innerHTML = body;
 }
 
@@ -767,31 +806,57 @@ function renderOrders(){
   $('#trackResult').classList.add('hide');
   $('#trackErr').classList.remove('show');
 }
+function trackErrShow(msg){
+  var e = $('#trackErr');
+  if (msg){ e.textContent = msg; }
+  e.classList.add('show');
+  $('#trackResult').classList.add('hide');
+}
 function trackOrder(no){
-  var r = lsGet('mp.order.'+String(no).trim().toUpperCase(), null) || lsGet('mp.order.'+String(no).trim(), null);
-  if (!r){ $('#trackResult').classList.add('hide'); $('#trackErr').classList.add('show'); return; }
+  no = String(no||'').trim().toUpperCase();
+  var phEl = $('#trackPhone');
+  var ph = phoneDigits(phEl ? phEl.value : '').slice(-4);
+  if (!no){ trackErrShow('주문번호를 입력해 주세요.'); return; }
+  if (ph.length < 4){ trackErrShow('연락처 뒤 4자리를 입력해 주세요.'); return; }
   $('#trackErr').classList.remove('show');
+  $('#trackResult').classList.add('hide');
+  var btn = $('#trackBtn');
+  if (btn){ btn.disabled = true; btn.textContent = '조회 중'; }
+  apiCall('track', {no:no, phone:ph}, function(res){
+    if (btn){ btn.disabled = false; btn.textContent = '조회'; }
+    if (!res || !res.ok){ trackErrShow((res && res.error) || '주문을 찾을 수 없습니다.'); return; }
+    renderTrack(res.order);
+  });
+}
+function renderTrack(r){
   var host = $('#trackResult');
   host.classList.remove('hide');
+  var st = r.status || '접수 완료';
+  var step = (r.step==null ? 0 : r.step);
+  var isBranch = String(r.receipt||'').indexOf('지점')===0;
+  function cls(i){ if (r.cancel) return ''; return i < step ? 'done' : (i === step ? 'now' : ''); }
+  var openText = '명의자 본인인증 후 개통 · ' + (r.order==='기기변경' ? '기기변경은 평일 접수 시 당일' : '번호이동은 통신사 사정에 따라 최대 10일');
   host.innerHTML = '<div class="panel">'
     + '<div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap">'
     +   '<b class="mono" style="font-size:16px">'+esc(r.no)+'</b>'
-    +   '<span class="st" style="font-size:11px;font-weight:800;color:var(--brand-deep);background:var(--brand-soft);border-radius:999px;padding:3px 8px">'+esc(r.status||'접수 완료')+'</span>'
-    +   '<span class="tiny" style="margin-left:auto">'+esc(r.atText)+'</span>'
+    +   '<span class="st" style="font-size:11px;font-weight:800;color:var(--brand-deep);background:var(--brand-soft);border-radius:999px;padding:3px 8px">'+esc(st)+'</span>'
+    +   '<span class="tiny" style="margin-left:auto">'+esc(r.at)+'</span>'
     + '</div>'
+    + (r.cancel ? '<div class="notice" style="margin-top:12px"><span><b>취소된 주문</b> — 진행에 대해 궁금하시면 1566-6656으로 연락 주세요.</span></div>' : '')
     + '<div class="track">'
-    +   '<div class="tk done"><div class="l"></div><div><div class="t">주문 접수</div><div class="d">'+esc(r.atText)+' · '+esc(r.model)+' '+esc(r.cap)+'</div></div></div>'
-    +   '<div class="tk now"><div class="l"></div><div><div class="t">상담 대기</div><div class="d">담당자 확인 후 1566-6656로 연락드립니다.</div></div></div>'
-    +   '<div class="tk"><div class="l"></div><div><div class="t">개통 진행</div><div class="d">명의자 본인인증 후 개통 · '+(r.order==='UPGRADE' ? '기기변경은 평일 접수 시 당일' : '번호이동은 통신사 사정에 따라 최대 10일')+'</div></div></div>'
-    +   '<div class="tk"><div class="l"></div><div><div class="t">'+(r.receipt==='지점'?'지점 상담':'발송')+'</div><div class="d">'+(r.receipt==='지점' ? '지점 방문 상담 · '+esc(r.branch) : '개통 후 영업일 1~2일 내 발송')+'</div></div></div>'
+    +   '<div class="tk '+cls(0)+'"><div class="l"></div><div><div class="t">주문 접수</div><div class="d">'+esc(r.at)+' · '+esc(r.model)+' '+esc(r.cap)+'</div></div></div>'
+    +   '<div class="tk '+cls(1)+'"><div class="l"></div><div><div class="t">상담'+((step>=1||r.cancel)?' 완료':' 대기')+'</div><div class="d">'+(step>=1 ? '담당자가 주문을 확인했습니다.' : '담당자 확인 후 1566-6656로 연락드립니다.')+'</div></div></div>'
+    +   '<div class="tk '+cls(2)+'"><div class="l"></div><div><div class="t">개통 진행</div><div class="d">'+openText+'</div></div></div>'
+    +   '<div class="tk '+cls(3)+'"><div class="l"></div><div><div class="t">'+(isBranch?'지점 상담':'발송')+'</div><div class="d">'+(isBranch ? esc(r.receipt)+(r.branch?' · '+esc(r.branch):'') : '개통 후 영업일 1~2일 내 발송')+'</div></div></div>'
     + '</div>'
     + '<div class="ok-rows" style="margin-top:14px">'
-    +   '<div><span>가입 조건</span><b>'+TEL_LABEL[r.tel]+' · '+ORDER_LABEL[r.order]+'</b></div>'
+    +   '<div><span>주문 상품</span><b>'+esc(r.model)+' '+esc(r.cap)+(r.color?' · '+esc(r.color):'')+'</b></div>'
+    +   '<div><span>가입 조건</span><b>'+esc(TEL_LABEL[r.tel]||r.tel)+' · '+esc(r.order)+'</b></div>'
     +   '<div><span>요금제</span><b>'+esc(r.plan)+' '+num(r.planPrice)+'원</b></div>'
     +   '<div><span>할부원금</span><b>'+num(r.devicePay)+'원</b></div>'
-    +   '<div><span>수령 방법</span><b>'+esc(r.receipt==='지점' ? '지점 상담 · '+r.branch : r.receipt+' 수령')+'</b></div>'
+    +   '<div><span>수령 방법</span><b>'+esc(r.receipt)+'</b></div>'
     + '</div>'
-    + '<p class="tiny" style="margin:12px 0 0">이 시안에서는 접수 단계까지만 표시됩니다. 실제 진행 상황은 고객센터 1566-6656로 확인해 주세요.</p>'
+    + '<p class="tiny" style="margin:12px 0 0">진행 상황은 실시간으로 갱신됩니다. 자세한 상담은 1566-6656으로 연락 주세요.</p>'
     + '</div>';
 }
 
@@ -869,7 +934,7 @@ document.addEventListener('click', function(e){
   if (act==='faq-cat'){ S.faqCat = t.dataset.c; renderFaq(); return; }
   if (act==='br-region'){ S.brRegion = t.dataset.r; renderBranches(); return; }
   if (act==='track-now'){ go('orders'); trackOrder(S.lastOrder?S.lastOrder.no:''); return; }
-  if (act==='track-order'){ $('#trackNo').value = t.dataset.no; trackOrder(t.dataset.no); return; }
+  if (act==='track-order'){ var _no = t.dataset.no; $('#trackNo').value = _no; var _rec = lsGet('mp.order.'+_no, null); if (_rec && $('#trackPhone') && !$('#trackPhone').value) $('#trackPhone').value = phoneDigits(_rec.phone).slice(-4); trackOrder(_no); return; }
   if (t.dataset.go){ go(t.dataset.go); return; }
   if (t.dataset.modal){ openModal(t.dataset.modal); return; }
   if (t.dataset.scroll){ var el = document.getElementById(t.dataset.scroll); if (el) el.scrollIntoView({behavior:'smooth', block:'start'}); return; }
@@ -911,6 +976,7 @@ $('#dpOk').addEventListener('click', function(e){
 $('#modal').addEventListener('click', function(e){ if (e.target.id==='modal') closeModal(); });
 $('#trackBtn').addEventListener('click', function(){ trackOrder($('#trackNo').value); });
 $('#trackNo').addEventListener('keydown', function(e){ if (e.key==='Enter'){ e.preventDefault(); trackOrder($('#trackNo').value); } });
+if ($('#trackPhone')) $('#trackPhone').addEventListener('keydown', function(e){ if (e.key==='Enter'){ e.preventDefault(); trackOrder($('#trackNo').value); } });
 ['#qnSecret'].forEach(function(s){});
 $('#qnSecretWrap').addEventListener('click', function(e){
   var i = $('#qnSecret');
