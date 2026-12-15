@@ -314,7 +314,7 @@ function priceBoxHTML(d, q, o){
   }
   rows += '<div class="rc-row rct"><span>할부원금 <span class="sub">(단말기 실구매가)</span></span><b>'+(q.oos ? '<span class="oos-txt" style="font-size:18px">재고 없음</span>' : num(q.devicePay)+'<small>원</small>')+'</b></div>';
 
-  var month = '<div class="rc-month">'
+  var month = q.oos ? '' : '<div class="rc-month">'
     + '<div class="rc-row"><span>월 요금제</span><b>'+num(q.bill)+'<small>원</small></b></div>'
     + (q.billCut ? '<div class="rc-row minus"><span>선택약정 25% 할인</span><b>-'+num(q.billCut)+'<small>원</small></b></div>' : '')
     + (q.mInst ? '<div class="rc-row"><span>월 할부금 (24개월)</span><b>'+num(q.mInst)+'<small>원</small></b></div>' : '<div class="rc-row"><span>할부</span><b>일시불</b></div>')
