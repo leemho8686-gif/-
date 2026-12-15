@@ -405,7 +405,7 @@ function paintDetail(){
   var gi = $('#dImg');
   if (gi){
     var n = Math.max(1, d.frames||d.colors.length), ci = Math.min(o.colorIdx, n-1);
-    gi.style.backgroundImage = 'url(./assets/'+d.sprite+')';
+    gi.style.backgroundImage = 'url(./'+d.sprite+')';
     gi.style.backgroundSize = (n>1 ? (n*100)+'% 100%' : '100% 100%');
     gi.style.backgroundPosition = (n>1 ? (ci/(n-1)*100) : 50)+'% 50%';
   }
@@ -911,7 +911,7 @@ function heroArt(){
     var el = document.querySelector(pr[0]), d = dev(pr[1]);
     if (!el || !d) return;
     var n = Math.max(1, d.frames||d.colors.length);
-    el.style.backgroundImage = 'url(./assets/'+d.sprite+')';
+    el.style.backgroundImage = 'url(./'+d.sprite+')';
     el.style.backgroundSize = (n>1 ? (n*100)+'% 100%' : '100% 100%');
     el.style.backgroundPosition = '0% 50%';
   });
