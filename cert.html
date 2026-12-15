@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>사전승낙서 확인 | 메카폰 온라인직영점</title>
+<meta name="robots" content="noindex">
+<style>
+  :root{
+    --ink:#17150f; --muted:#6d6659; --line:#e7e1d7; --surface:#ffffff; --paper:#f6f3ee;
+    --brand:#d81e3c; --brand-deep:#a4162b; --brand-soft:#fdecef;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --ink:#f4efe6; --muted:#a39c8e; --line:#27272e; --surface:#151519; --paper:#0c0c0f;
+      --brand:#ff4d68; --brand-deep:#ff7588; --brand-soft:#2a1218; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:22px 16px calc(28px + env(safe-area-inset-bottom));background:var(--paper);color:var(--ink);
+    font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+    -webkit-text-size-adjust:100%;word-break:keep-all;line-height:1.55}
+  .card{max-width:430px;margin:0 auto;background:var(--surface);border:1px solid var(--line);border-radius:18px;
+    padding:20px 18px 18px;box-shadow:0 10px 30px -22px rgba(23,21,15,.45)}
+  .brand{display:flex;align-items:center;gap:9px;font-size:12px;font-weight:800;letter-spacing:.02em;color:var(--muted)}
+  .brand b{color:var(--ink);font-size:13px}
+  .mark{display:flex;justify-content:center;margin:16px 0 10px}
+  .mark img{width:92px;height:92px;display:block}
+  h1{margin:0;text-align:center;font-size:18px;font-weight:900;letter-spacing:-.01em}
+  .sub{margin:6px 0 0;text-align:center;font-size:12px;color:var(--muted)}
+  dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:18px 0 0;padding:14px 14px;
+    border:1px solid var(--line);border-radius:13px;background:var(--paper);font-size:12.5px}
+  dt{color:var(--muted);white-space:nowrap}
+  dd{margin:0;font-weight:700;color:var(--ink)}
+  .go{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:16px;height:48px;border-radius:12px;
+    background:var(--brand);color:#fff;font-size:14px;font-weight:800;text-decoration:none}
+  .go:active{background:var(--brand-deep)}
+  .hint{margin:12px 0 0;font-size:11px;color:var(--muted);text-align:center;line-height:1.6}
+  .hint a{color:var(--brand-deep);font-weight:700;text-decoration:none}
+  .mark-line{text-align:center;font-size:11px;color:var(--muted);margin-top:14px}
+</style>
+</head>
+<body>
+  <main class="card">
+    <div class="brand"><b>메카폰 온라인직영점</b> · 사전승낙서</div>
+    <div class="mark"><img src="./assets/kait-cert.png" alt="한국정보통신진흥협회 사전승낙서 확인 마크" width="92" height="92"></div>
+    <h1>사전승낙서 확인</h1>
+    <p class="sub">한국정보통신진흥협회(KAIT) 사전승낙서를 확인하실 수 있습니다.</p>
+
+    <dl>
+      <dt>판매점</dt><dd>(주)르하임 엔터프라이즈</dd>
+      <dt>사업자등록번호</dt><dd>460-86-03839</dd>
+      <dt>사전승낙번호</dt><dd>PRE0000198733</dd>
+      <dt>인증번호</dt><dd>KP26020312480W001</dd>
+      <dt>발급기관</dt><dd>한국정보통신진흥협회</dd>
+    </dl>
+
+    <a class="go" id="go" href="https://www.ictmarket.or.kr:8443/precon/pop_CertIcon.do?PRECON_REQ_ID=PRE0000198733" target="_blank" rel="noopener">사전승낙서 조회 열기</a>
+    <p class="hint">잠시 후 협회 사전승낙서 화면이 자동으로 열립니다.<br>열리지 않으면 위 버튼을 눌러 주세요.</p>
+    <p class="mark-line">인증마크를 누르면 이 확인 화면이 열립니다.</p>
+  </main>
+
+<script>
+  (function(){
+    var url = "https://www.ictmarket.or.kr:8443/precon/pop_CertIcon.do?PRECON_REQ_ID=PRE0000198733";
+    setTimeout(function(){ try{ location.replace(url); }catch(e){} }, 700);
+  })();
+</script>
+</body>
+</html>
