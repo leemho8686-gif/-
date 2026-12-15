@@ -211,7 +211,7 @@ function cardHTML(d, idx){
     +   '<span class="card-tag car" style="background:'+CAR_COLOR[d.tel]+'">'+TEL_LABEL[d.tel]+'</span>'
     +   (q.oos ? '<span class="card-oos">재고 없음</span>' : '')
     +   (hot ? '<span class="card-rate">'+q.rate+'%</span>' : '')
-    + '</div>
+    + '</div>'
     + '<div class="card-name">'+esc(d.name)+'</div>'
     + '<div class="card-dots">'+d.colors.slice(0,5).map(function(c){
           return '<span class="dot" style="background:'+c[0]+'" title="'+esc(c[1])+'"></span>';
