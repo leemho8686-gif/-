@@ -1,0 +1,772 @@
+/* 메카폰 온라인직영점 — 새 온라인몰 시안 (app) */
+(function(){
+'use strict';
+var D = window.STORE_DATA, C = window.STORE_CONTENT;
+var PLAN = D.plans, DEVS = D.devices;
+var ORDER_LABEL = {PORT:'번호이동', UPGRADE:'기기변경', NEW:'신규가입'};
+var ORDER_CODE = {'번호이동':'PORT','기기변경':'UPGRADE','신규가입':'NEW'};
+var CAR_COLOR = {'SKT':'linear-gradient(135deg,#ff6a13,#ea002c)','KT':'linear-gradient(135deg,#e60012,#8c0010)','LGU+':'linear-gradient(135deg,#f5288e,#8b2bd6)'};
+var TEL_LABEL = {'SKT':'SKT','LGU+':'LG U+','KT':'KT'};
+var INTEREST = 0.059;
+var $ = function(s,r){ return (r||document).querySelector(s); };
+var $$ = function(s,r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); };
+
+function num(n){ return (Math.round(n)||0).toLocaleString('ko-KR'); }
+function won(n){ return num(n)+'원'; }
+function minus(n){ return n>0 ? '-'+num(n) : '0'; }
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function dev(id){ return DEVS.filter(function(d){ return d.id===id; })[0]; }
+function plans(tel){ return PLAN[tel]||[]; }
+function planOf(d, idx){ return plans(d.tel)[idx]; }
+function promoIdx(d){
+  var list = plans(d.tel);
+  for (var i=0;i<list.length;i++){ if (list[i][0]===d.promo) return i; }
+  for (var j=0;j<d.plans.length;j++){ if (list[d.plans[j]]) return d.plans[j]; }
+  return 0;
+}
+function availIdx(d){ return d.plans; }
+function tierOf(d, price){
+  var t = d.tiers, best = null, low = null;
+  for (var i=0;i<t.length;i++){
+    if (t[i][0]===price) return t[i];
+    if (t[i][0] < price && (!low || t[i][0] > low[0])) low = t[i];
+    if (!best) best = t[i];
+  }
+  return low || best;
+}
+function installment(P, n){
+  if (!P || P<=0) return 0;
+  var r = INTEREST/12;
+  return Math.round(P*r/(1-Math.pow(1+r,-n)));
+}
+function quote(d, o){
+  var p = planOf(d, o.planIdx) || plans(d.tel)[0];
+  var capPrice = (d.caps[o.capIdx]||d.caps[0])[1];
+  var t = tierOf(d, p[2]);
+  var gp = t ? t[1] : 0;
+  var pp = (t && t[2]) ? (t[2][o.order]||0) : 0;
+  var ps = (t && t[3]) ? (t[3][o.order]||0) : 0;
+  var devicePay = o.disc==='selective' ? Math.max(0, capPrice - ps) : Math.max(0, capPrice - gp - pp);
+  var billCut = o.disc==='selective' ? Math.round(p[2]*0.25) : 0;
+  var mInst = o.halbu==='24' ? installment(devicePay, 24) : 0;
+  return {
+    plan:p, capPrice:capPrice, gp:gp, pp:pp, ps:ps, devicePay:devicePay,
+    bill:p[2], billCut:billCut, mInst:mInst, monthly:p[2]-billCut+mInst,
+    rate: capPrice>0 ? Math.round((1-devicePay/capPrice)*100) : 0
+  };
+}
+function defOpt(d){
+  return { capIdx:0, colorIdx:0, order:ORDER_CODE[d.order]||'PORT', planIdx:promoIdx(d), disc:'public', halbu:'24' };
+}
+
+/* ---------- state ---------- */
+var S = { view:'home', tel:'ALL', order:'ALL', q:'', brRegion:'전체', faqCat:'전체',
+          devId:null, opt:null, lastOrder:null };
+var navStack = ['home'];
+
+/* ---------- views ---------- */
+function show(){
+  $$('.view').forEach(function(v){ v.classList.remove('on'); });
+  var v = $('#v-'+S.view);
+  if (v) v.classList.add('on');
+  syncTabs();
+}
+function syncTabs(){
+  var current = (S.view==='detail'||S.view==='checkout'||S.view==='done') ? '' : S.view;
+  var activeBtn = null;
+  $$('#tabs .tab').forEach(function(b){
+    var on = !!current && b.dataset.view===current;
+    if (on && b.dataset.tel) on = (b.dataset.tel===S.tel);
+    b.classList.toggle('on', on);
+    if (on) activeBtn = b;
+  });
+  if (activeBtn && S.view!=='detail' && S.view!=='checkout' && S.view!=='done'){
+    try{ activeBtn.scrollIntoView({block:'nearest', inline:'center'}); }catch(e){}
+  }
+  document.body.classList.toggle('subpage', S.view==='detail'||S.view==='checkout'||S.view==='done');
+}
+function go(view, push){
+  if (S.view===view && !push) return;
+  S.view = view;
+  if (push!==false){ navStack.push(view); try{ history.pushState({n:navStack.length}, '', '#'+view); }catch(e){} }
+  show();
+  window.scrollTo(0,0);
+}
+window.addEventListener('popstate', function(){
+  if (navStack.length>1){
+    navStack.pop();
+    S.view = navStack[navStack.length-1];
+    show();
+    window.scrollTo(0,0);
+  }
+});
+function back(){
+  if (navStack.length>1){ history.back(); }
+  else { go('home'); }
+}
+
+/* ---------- toast ---------- */
+var toastTimer;
+function toast(msg){
+  var t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.classList.remove('on'); }, 2200);
+}
+
+/* ---------- store helpers ---------- */
+function lsGet(k, dflt){
+  try{ var v = localStorage.getItem(k); return v==null ? dflt : JSON.parse(v); }catch(e){ return dflt; }
+}
+function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+function orderIndex(){ return lsGet('mp.orders', []) || []; }
+function pushOrderIndex(no){
+  var list = orderIndex().filter(function(x){ return x!==no; });
+  list.unshift(no);
+  lsSet('mp.orders', list.slice(0,20));
+}
+
+/* ---------- device cards ---------- */
+function cardHTML(d, idx){
+  var o = defOpt(d);
+  if (S.order!=='ALL') o.order = S.order;
+  var q = quote(d, o);
+  var img = './assets/card/'+d.id+'.webp';
+  var hot = q.rate>=80;
+  return '<button class="card" data-act="open-dev" data-id="'+d.id+'">'
+    + '<div class="card-media">'
+    +   '<img src="'+img+'" alt="'+esc(d.name)+'" loading="lazy" decoding="async">'
+    +   '<span class="card-tag car" style="background:'+CAR_COLOR[d.tel]+'">'+TEL_LABEL[d.tel]+'</span>'
+    +   (hot ? '<span class="card-rate">'+q.rate+'%</span>' : '')
+    + '</div>'
+    + '<div class="card-name">'+esc(d.name)+'</div>'
+    + '<div class="card-dots">'+d.colors.slice(0,5).map(function(c){
+          return '<span class="dot" style="background:'+c[0]+'" title="'+esc(c[1])+'"></span>';
+        }).join('')+'<span class="card-order">'+ORDER_LABEL[o.order]+'</span></div>'
+    + '<div class="card-rows">'
+    +   '<div class="crow"><span>출고가</span><b>'+num(q.capPrice)+'</b></div>'
+    +   '<div class="crow minus"><span>공통지원금</span><b>'+minus(q.gp)+'</b></div>'
+    +   '<div class="crow minus"><span>메카폰직영점할인</span><b>'+minus(q.pp)+'</b></div>'
+    +   '<div class="crow total"><span>할부원금</span><b>'+num(q.devicePay)+'<em>원</em></b></div>'
+    + '</div>'
+    + '<div class="card-plan"><span>'+esc(q.plan[1])+'</span><b>'+num(q.plan[2])+'</b></div>'
+    + '<div class="card-month">월 납부 <b>'+num(q.monthly)+'원</b> · 24개월</div>'
+    + '</button>';
+}
+function norm(s){
+  return String(s||'').toLowerCase().replace(/\s+/g,'').replace(/아이폰|아이 패드/g,'iphone').replace(/갤럭시/g,'galaxy');
+}
+function filtered(){
+  var t = S.tel, q = norm(S.q);
+  return DEVS.filter(function(d){
+    if (t!=='ALL' && d.tel!==t) return false;
+    if (q && norm(d.name).indexOf(q)<0) return false;
+    return true;
+  });
+}
+function renderGrid(){
+  var list = filtered();
+  var host = $('#grid');
+  host.innerHTML = list.map(cardHTML).join('');
+  $('#listCount').textContent = list.length;
+  var empty = $('#gridEmpty');
+  empty.classList.toggle('hide', list.length>0);
+  var telTxt = S.tel==='ALL' ? '전체 통신사' : TEL_LABEL[S.tel];
+  $('#listEyebrow').textContent = S.tel==='ALL' ? "TODAY'S BEST PRICE" : (S.tel==='LGU+' ? 'LG U+ ONLY' : S.tel+' ONLY');
+  $('#listTitle').textContent = S.tel==='ALL' ? '이달의 특가폰' : telTxt+' 특가';
+  $('#listSub').textContent = (S.order==='ALL' ? '가입유형별 최저 조건' : ORDER_LABEL[S.order]+' 조건')
+    + ' 기준, 할부원금이 낮은 순으로 보여드립니다.';
+  $('#listNote').textContent = '표시 금액은 출고가 – 공통지원금 – 메카폰직영점할인 = 할부원금(단말기 실구매가)이며, 24개월 할부 시 연 5.9% 할부수수료가 적용됩니다. 기준 요금제는 개통일 포함 6개월 유지 조건입니다.';
+}
+function renderDeals(){
+  var list = DEVS.map(function(d){ var o=defOpt(d); return {d:d, q:quote(d,o)}; })
+    .sort(function(a,b){ return b.q.rate - a.q.rate; });
+  $('#dealGrid').innerHTML = list.map(function(x){ return cardHTML(x.d,0); }).join('');
+  $('#dealCount').textContent = DEVS.length;
+}
+
+/* ---------- FAQ ---------- */
+function faqHTML(items, openFirst){
+  return items.map(function(f,i){
+    return '<li class="faq-item'+(openFirst&&i===0?' open':'')+'">'
+      + '<button class="faq-q" data-act="faq"><span class="q">Q.</span><span>'+esc(f.q)+'</span>'
+      + '<svg class="chev"><use href="#i-chev"/></svg></button>'
+      + '<div class="faq-a">'+esc(f.a)+'</div></li>';
+  }).join('');
+}
+function renderFaq(){
+  var cats = ['전체','신청/개통','배송','취소/반품'];
+  $('#faqChips').innerHTML = cats.map(function(c){
+    return '<button class="f-chip'+(S.faqCat===c?' on':'')+'" data-act="faq-cat" data-c="'+c+'">'+c+(c==='전체'?' '+C.faq.length:'')+'</button>';
+  }).join('');
+  var items = C.faq.filter(function(f){ return S.faqCat==='전체' || f.c===S.faqCat; });
+  $('#faqList').innerHTML = faqHTML(items, false);
+  $('#faqHome').innerHTML = faqHTML(C.faq.slice(0,4), true);
+}
+
+/* ---------- branches ---------- */
+function renderBranches(){
+  var regions = ['전체'].concat(C.branches.reduce(function(acc,b){
+    if (acc.indexOf(b.region)<0) acc.push(b.region); return acc;
+  },[]));
+  $('#brChips').innerHTML = regions.map(function(r){
+    var n = r==='전체' ? C.branches.length : C.branches.filter(function(b){ return b.region===r; }).length;
+    return '<button class="f-chip'+(S.brRegion===r?' on':'')+'" data-act="br-region" data-r="'+r+'">'+r+' '+n+'</button>';
+  }).join('');
+  var list = C.branches.filter(function(b){ return S.brRegion==='전체' || b.region===S.brRegion; });
+  $('#brGrid').innerHTML = list.map(function(b){
+    var addr = b.addr.split('|');
+    return '<article class="br">'
+      + '<span class="rg">'+esc(b.region)+'</span>'
+      + '<h4>'+esc(b.name)+'</h4>'
+      + '<p class="ad2">'+esc(addr[0].trim())+'</p>'
+      + (addr[1] ? '<p>'+esc(addr[1].trim())+'</p>' : '')
+      + '<div class="br-links">'
+      +   '<a href="tel:'+b.tel.replace(/-/g,'')+'"><svg><use href="#i-phone"/></svg> 전화</a>'
+      +   '<a class="map" href="'+b.map+'" target="_blank" rel="noopener"><svg><use href="#i-pin"/></svg> 네이버 지도</a>'
+      + '</div></article>';
+  }).join('');
+}
+
+/* ---------- detail ---------- */
+function priceBoxHTML(d, q, o){
+  var rows = '';
+  rows += '<div class="rc-row"><span>출고가</span><b>'+num(q.capPrice)+'</b></div>';
+  if (o.disc==='public'){
+    rows += '<div class="rc-row minus"><span>공통지원금</span><b>'+minus(q.gp)+'</b></div>';
+    rows += '<div class="rc-row minus"><span>메카폰직영점할인</span><b>'+minus(q.pp)+'</b></div>';
+  } else {
+    rows += '<div class="rc-row minus"><span>선택약정 25% (요금할인)</span><b>'+minus(q.billCut)+' /월</b></div>';
+    if (q.ps) rows += '<div class="rc-row minus"><span>직영점 추가지원</span><b>'+minus(q.ps)+'</b></div>';
+  }
+  rows += '<div class="rc-row rct"><span>할부원금 <span class="sub">(단말기 실구매가)</span></span><b>'+num(q.devicePay)+'<small>원</small></b></div>';
+
+  var month = '<div class="rc-month">'
+    + '<div class="rc-row"><span>월 요금제</span><b>'+num(q.bill)+'<small>원</small></b></div>'
+    + (q.billCut ? '<div class="rc-row minus"><span>선택약정 25% 할인</span><b>-'+num(q.billCut)+'<small>원</small></b></div>' : '')
+    + (q.mInst ? '<div class="rc-row"><span>월 할부금 (24개월)</span><b>'+num(q.mInst)+'<small>원</small></b></div>' : '<div class="rc-row"><span>할부</span><b>일시불</b></div>')
+    + '<div class="tot"><span>월 예상 납부액</span><b>'+num(q.monthly)+'원</b></div>'
+    + '</div>';
+
+  return '<div class="receipt">'
+    + '<div class="rc-head"><b>견적서 · '+esc(d.name)+(o.order==='NEW'?' (신규가입)':'')+'</b><span class="stamp">HONEST</span></div>'
+    + '<div class="rc-lines">'+rows+'</div>'
+    + month
+    + '<div class="cut"></div>'
+    + '<p class="rc-note">공통지원금·직영점할인은 개통 시 출고가에서 즉시 차감(선할인)됩니다. 기준 요금제 6개월 유지 조건, 24개월 약정 기준이며 24개월 할부 시 연 5.9% 할부수수료(원리금균등)가 포함된 금액입니다.</p>'
+    + '</div>';
+}
+function renderDetail(){
+  var d = dev(S.devId); if (!d) return;
+  var o = S.opt;
+  $('#dTitle').textContent = d.name;
+  $('#dSub').textContent = TEL_LABEL[d.tel]+' · '+(ORDER_LABEL[o.order]);
+  var col = d.colors[o.colorIdx] || d.colors[0];
+  var body = ''
+   + '<div class="d-grid">'
+   + '<div class="d-media">'
+   + '<div class="gallery">'
+   +   '<div class="badge-tl"><span class="pill red">'+TEL_LABEL[d.tel]+'</span>'
+   +     (o.disc==='public' ? '<span class="pill gold">공통지원금</span>' : '<span class="pill gold">선택약정 25%</span>')+'</div>'
+   +   '<div class="gimg" id="dImg" role="img" aria-label="'+esc(d.name)+'"></div>'
+   + '</div>'
+   + '<h2 class="d-name">'+esc(d.name)+'</h2>'
+   + '<div class="d-tel"><span class="t">'+TEL_LABEL[d.tel]+'</span> <span id="dCapLine"></span></div>'
+   + '</div>'
+   + '<div class="d-opts">'
+   + '<div class="opt" id="telOpt"><div class="opt-head"><span class="lb">통신사</span></div>'
+   +   '<div class="chips" id="telChips"></div></div>'
+   + '<div class="opt"><div class="opt-head"><span class="lb">용량</span><span class="val" id="capVal"></span></div>'
+   +   '<div class="chips" id="capChips"></div></div>'
+   + '<div class="opt"><div class="opt-head"><span class="lb">색상</span><span class="val" id="colorVal"></span></div>'
+   +   '<div class="chips" id="colorChips"></div></div>'
+   + '<div class="opt"><div class="opt-head"><span class="lb">가입유형</span></div>'
+   +   '<div class="chips" id="orderChips"></div></div>'
+   + '<div class="opt"><div class="opt-head"><span class="lb">할인 방식</span></div>'
+   +   '<div class="chips" id="discChips"></div>'
+   +   '<p class="tiny" style="margin:7px 2px 0" id="discNote"></p></div>'
+   + '<div class="opt"><div class="opt-head"><span class="lb">요금제</span><span class="val" id="planVal"></span></div>'
+   +   '<button class="plan-btn" data-act="open-plan"><span class="n" id="planName"></span><span class="p" id="planPrice"></span><svg><use href="#i-chev"/></svg></button></div>'
+   + '<div class="opt"><div class="opt-head"><span class="lb">할부</span></div>'
+   +   '<div class="chips" id="halbuChips"></div></div>'
+   + '<div id="rcBox"></div>'
+   + '<div class="plan-guide" aria-label="요금제 유지 및 변경 안내">'
+   +   '<div class="pg-head"><b>공통지원금 요금제 유지 · 변경 안내</b><span class="pg-badge">180일(6개월) 유지</span></div>'
+   +   '<ul class="pg-list">'
+   +     '<li><b>의무 유지기간</b> — 개통일 포함 <b>180일(6개월) 이상</b> 선택한 요금제를 유지해야 공통지원금·직영점할인 혜택이 유지됩니다. (24개월 약정 기준)</li>'
+   +     '<li><b>기간 내 변경 시</b> — 180일 이내 하위 요금제로 변경하거나 해지·명의변경 시 지원금에 대한 <b>차액정산금(위약금)</b>이 발생합니다. (동일·상위 요금제 변경은 가능)</li>'
+   +     '<li><b>6개월 이후 변경 가능 요금제</b> — 180일 유지 후에는 아래 최소 기준 이상 요금제로 위약금 없이 변경할 수 있습니다.</li>'
+   +   '</ul>'
+   +   '<div class="pg-tels">'
+   +     '<div class="pg-tel'+(d.tel==='SKT'?' on':'')+'"><b>SKT</b>월 45,000원 이상<br>5G·LTE 요금제</div>'
+   +     '<div class="pg-tel'+(d.tel==='KT'?' on':'')+'"><b>KT</b>월 47,000원 이상<br>(심플코스 기준)</div>'
+   +     '<div class="pg-tel'+(d.tel==='LGU+'?' on':'')+'"><b>LG U+</b>월 47,000원 이상<br>5G·LTE 요금제</div>'
+   +   '</div>'
+   +   '<p class="pg-foot">※ 선택약정(25% 요금할인) 개통은 보통 M+3개월(93~125일) 이후 변경 가능합니다. 통신사 정책 및 일부 특수 요금제에 따라 달라질 수 있으니 정확한 기준은 1566-6656 또는 통신사 고객센터에서 확인해 주세요.</p>'
+   + '</div>'
+   + '<div class="notice" style="margin-top:12px"><span><b>개통 안내</b> — 재고가 있는 기종은 보통 당일 개통됩니다. 주문 후 이명호 팀장이 1566-6656로 연락드려 조건을 확인합니다.</span></div>'
+   + '</div>'
+   + '</div>'
+   + '<div class="dock"><div class="p"><div class="lb">할부원금 (단말기 실구매가)</div><div class="v" id="dockPrice"></div><div class="m" id="dockMonth"></div></div>'
+   +   '<button class="btn btn-red" data-act="checkout">주문 신청</button></div>';
+  $('#detailBody').innerHTML = body;
+  paintDetail();
+}
+function paintDetail(){
+  var d = dev(S.devId), o = S.opt, q = quote(d, o);
+  var col = d.colors[o.colorIdx] || d.colors[0];
+  var gi = $('#dImg');
+  if (gi){
+    var n = Math.max(1, d.colors.length), ci = Math.min(o.colorIdx, n-1);
+    gi.style.backgroundImage = 'url(./assets/'+d.sprite+')';
+    gi.style.backgroundSize = (n*100)+'% 100%';
+    gi.style.backgroundPosition = (n>1 ? (ci/(n-1)*100) : 0)+'% 50%';
+  }
+  var tids = d.telIds || {};
+  var telKeys = ['SKT','LGU+','KT'].filter(function(k){ return tids[k]; });
+  var telOpt = $('#telOpt');
+  if (telKeys.length>1){
+    telOpt.classList.remove('hide');
+    $('#telChips').innerHTML = telKeys.map(function(k){
+      return '<button class="chip'+(d.tel===k?' on':'')+'" data-act="set-tel" data-id="'+tids[k]+'">'+TEL_LABEL[k]+'</button>';
+    }).join('');
+  } else { telOpt.classList.add('hide'); }
+  $('#capVal').textContent = (d.caps[o.capIdx][0]>=1000 ? (d.caps[o.capIdx][0]/1000)+'TB' : d.caps[o.capIdx][0]+'GB') + ' · ' + won(d.caps[o.capIdx][1]);
+  $('#dCapLine').textContent = '출고가 ' + won(d.caps[o.capIdx][1]) + ' · 메카폰 온라인직영점';
+  $('#capChips').innerHTML = d.caps.map(function(c,i){
+    var lbl = (c[0]>=1000 ? (c[0]/1000)+'TB' : c[0]+'GB');
+    return '<button class="chip'+(i===o.capIdx?' on':'')+'" data-act="set-cap" data-i="'+i+'">'+lbl+'</button>';
+  }).join('');
+  $('#colorVal').textContent = col ? col[1] : '';
+  $('#colorChips').innerHTML = d.colors.map(function(c,i){
+    return '<button class="chip'+(i===o.colorIdx?' on':'')+'" data-act="set-color" data-i="'+i+'" style="padding:0 10px;gap:7px">'
+      + '<span class="swatch'+(i===o.colorIdx?' on':'')+'" style="background:'+c[0]+'"></span>'+esc(c[1])+'</button>';
+  }).join('');
+  $('#orderChips').innerHTML = ['PORT','UPGRADE','NEW'].map(function(k){
+    return '<button class="chip'+(o.order===k?' on':'')+'" data-act="set-order" data-o="'+k+'">'+ORDER_LABEL[k]+'</button>';
+  }).join('');
+  $('#discChips').innerHTML = [['public','공통지원금'],['selective','선택약정 25%']].map(function(x){
+    return '<button class="chip'+(o.disc===x[0]?' on':'')+'" data-act="set-disc" data-d="'+x[0]+'">'+x[1]+'</button>';
+  }).join('');
+  $('#discNote').textContent = o.disc==='public'
+    ? '통신사 공통지원금과 메카폰직영점할인을 출고가에서 바로 차감합니다. (중복 불가)'
+    : '기본료 25%를 매달 할인합니다. 단말기 할인은 적용되지 않습니다.';
+  if (o.order==='NEW'){
+    $('#discNote').textContent = '신규가입은 통신사 정책상 직영점할인이 적용되지 않아 공통지원금만 반영됩니다. 정확한 조건은 1566-6656 상담으로 안내드립니다.';
+  }
+  var p = planOf(d, o.planIdx);
+  $('#planVal').textContent = p ? p[1] : '';
+  $('#planName').textContent = p ? p[1] : '';
+  $('#planPrice').textContent = p ? won(p[2]) : '';
+  $('#halbuChips').innerHTML = [['cash','일시불'],['24','24개월']].map(function(x){
+    return '<button class="chip'+(o.halbu===x[0]?' on':'')+'" data-act="set-halbu" data-h="'+x[0]+'">'+x[1]+'</button>';
+  }).join('');
+  $('#rcBox').innerHTML = priceBoxHTML(d, q, o);
+  $('#dockPrice').textContent = won(q.devicePay);
+  $('#dockMonth').textContent = (o.halbu==='24' ? '월 '+won(q.monthly)+' · 24개월' : '일시불 · 월 '+won(q.monthly));
+}
+function switchTel(id){
+  var cur = dev(S.devId), next = dev(id);
+  if (!next) return;
+  var o = S.opt;
+  var curPlan = planOf(cur, o.planIdx);
+  var cap = (cur.caps[o.capIdx]||cur.caps[0])[0];
+  var no = defOpt(next);
+  no.order = o.order;
+  no.disc = o.disc;
+  no.halbu = o.halbu;
+  if (curPlan){
+    var list = plans(next.tel), pick = -1;
+    for (var i=0;i<next.plans.length;i++){
+      var pi = next.plans[i];
+      if (list[pi] && list[pi][2]===curPlan[2]){ pick = pi; break; }
+    }
+    no.planIdx = pick>=0 ? pick : no.planIdx;
+  }
+  for (var c=0;c<next.caps.length;c++){ if (next.caps[c][0]===cap){ no.capIdx = c; break; } }
+  no.colorIdx = Math.min(o.colorIdx, Math.max(0,next.colors.length-1));
+  S.devId = id; S.opt = no;
+  renderDetail();
+  window.scrollTo(0,0);
+}
+function openDevice(id){
+  S.devId = id;
+  S.opt = defOpt(dev(id));
+  renderDetail();
+  go('detail');
+}
+
+/* ---------- plan sheet ---------- */
+function openPlanSheet(){
+  var d = dev(S.devId), o = S.opt;
+  renderPlanRows('');
+  $('#sheetSub').textContent = TEL_LABEL[d.tel]+' · '+(ORDER_LABEL[o.order])+' 조건';
+  $('#planQ').value = '';
+  $('#sheetMask').classList.add('on'); $('#sheet').classList.add('on');
+}
+function closePlanSheet(){
+  $('#sheetMask').classList.remove('on'); $('#sheet').classList.remove('on');
+}
+function renderPlanRows(q){
+  var d = dev(S.devId), o = S.opt;
+  var list = plans(d.tel);
+  var idxs = availIdx(d).slice().sort(function(a,b){ return (list[b]?list[b][2]:0) - (list[a]?list[a][2]:0); });
+  q = (q||'').replace(/\s+/g,'').toLowerCase();
+  var rows = idxs.filter(function(i){ return list[i] && (!q || list[i][1].replace(/\s+/g,'').toLowerCase().indexOf(q)>=0); })
+    .map(function(i){
+      var p = list[i];
+      return '<button class="plan-row'+(i===o.planIdx?' on':'')+'" data-act="set-plan" data-i="'+i+'">'
+        + '<span class="n">'+esc(p[1])+'</span><span class="p">'+num(p[2])+'원</span>'
+        + '<svg class="tick"><use href="#i-check"/></svg></button>';
+    }).join('');
+  $('#sheetBody').innerHTML = rows || '<p class="tiny" style="padding:16px 8px">검색 결과가 없습니다.</p>';
+}
+
+/* ---------- checkout ---------- */
+function renderCheckout(){
+  var d = dev(S.devId), o = S.opt, q = quote(d, o);
+  var col = d.colors[o.colorIdx] || d.colors[0];
+  var capLbl = d.caps[o.capIdx][0]>=1000 ? (d.caps[o.capIdx][0]/1000)+'TB' : d.caps[o.capIdx][0]+'GB';
+  var p = q.plan;
+  var body = ''
+  + '<div class="sum">'
+  +   '<img src="./assets/card/'+d.id+'.webp" alt="">'
+  +   '<div style="min-width:0"><div class="n">'+esc(d.name)+'</div>'
+  +     '<div class="o">'+TEL_LABEL[d.tel]+' · '+ORDER_LABEL[o.order]+' · '+capLbl+' · '+esc(col?col[1]:'')+'<br>'
+  +       esc(p[1])+' '+num(p[2])+'원 · '+(o.disc==='public'?'공통지원금':'선택약정 25%')+' · '+(o.halbu==='24'?'24개월':'일시불')+'</div></div>'
+  +   '<div class="pr"><b>'+num(q.devicePay)+'원</b><span>월 '+num(q.monthly)+'원</span></div>'
+  + '</div>'
+  + '<form id="coForm" novalidate style="margin-top:16px">'
+  + '<div class="panel">'
+  +   '<div class="sec-head" style="margin-bottom:10px"><div><h2 style="font-size:15px">휴대폰 명의자 정보</h2>'
+  +     '<p>개통을 진행할 명의자의 정보를 입력해 주세요.</p></div></div>'
+  +   '<div class="field"><label for="coName">이름</label>'
+  +     '<input class="input" id="coName" autocomplete="name" placeholder="홍길동"><span class="err" id="coNameErr">이름을 입력해 주세요.</span></div>'
+  +   '<div class="field"><label for="coPhone">연락처</label>'
+  +     '<input class="input" id="coPhone" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"><span class="err" id="coPhoneErr">연락처를 정확히 입력해 주세요. (숫자 10~11자리)</span></div>'
+  +   '<div class="field" style="margin-bottom:2px"><label for="coBirth">생년월일 (6자리)</label>'
+  +     '<input class="input" id="coBirth" inputmode="numeric" maxlength="6" placeholder="900101" autocomplete="off">'
+  +     '<span class="hint">주민등록번호 전체는 수집하지 않습니다.</span>'
+  +     '<span class="err" id="coBirthErr">생년월일 6자리(숫자)를 입력해 주세요.</span></div>'
+  + '</div>'
+  + '<div class="panel" style="margin-top:12px">'
+  +   '<div class="sec-head" style="margin-bottom:10px"><div><h2 style="font-size:15px">수령 방법 선택</h2><p>지역과 일정에 맞는 방법을 골라 주세요.</p></div></div>'
+  +   '<div class="radio-cards" id="rcList">'
+  +     '<label class="rc on" data-r="택배"><input type="radio" name="receipt" value="택배" checked><span class="mk"></span>'
+  +       '<span><span class="t">미방문 택배 수령</span><span class="d">개통 후 영업일 기준 1~2일 내 발송 (전국)</span></span></label>'
+  +     '<label class="rc" data-r="퀵"><input type="radio" name="receipt" value="퀵"><span class="mk"></span>'
+  +       '<span><span class="t">미방문 퀵 수령</span><span class="d">서울 지역만 가능 · 퀵비 본인 부담</span></span></label>'
+  +     '<label class="rc" data-r="지점"><input type="radio" name="receipt" value="지점"><span class="mk"></span>'
+  +       '<span><span class="t">지점에서 상담 가능</span><span class="d">전국 15개 지점 중 선택 · 방문 상담</span></span></label>'
+  +   '</div>'
+  +   '<div class="field hide" id="branchField" style="margin:12px 0 0"><label for="coBranch">상담 지점 선택</label>'
+  +     '<select class="select" id="coBranch"><option value="">지점을 선택해 주세요</option>'
+  +     C.branches.map(function(b){ return '<option value="'+esc(b.name)+'">'+esc(b.name)+' ('+esc(b.region)+')</option>'; }).join('')
+  +     '</select><span class="err" id="coBranchErr">상담받으실 지점을 선택해 주세요.</span></div>'
+  + '</div>'
+  + '<div class="panel" style="margin-top:12px">'
+  +   '<label class="check" id="internetWrap" style="padding:2px 0"><input type="checkbox" id="coInternet"><span class="mk"><svg><use href="#i-check"/></svg></span>'
+  +     '<span>인터넷+TV 결합 상담을 함께 신청합니다 <em>(선택)</em><span class="hint" style="display:block;font-size:11px;color:var(--muted);font-weight:500">사은품·조건은 상담 시 개별 고지됩니다.</span></span></label>'
+  + '</div>'
+  + '<div class="panel" style="margin-top:12px" id="agreePanel">'
+  +   '<label class="check all" id="allWrap"><input type="checkbox" id="coAll"><span class="mk"><svg><use href="#i-check"/></svg></span>'
+  +     '<span>필수 약관에 모두 동의합니다</span></label>'
+  +   '<div class="divider"></div>'
+  +   '<label class="check" data-ck="1"><input type="checkbox" id="coAgree1"><span class="mk"><svg><use href="#i-check"/></svg></span>'
+  +     '<span>[필수] 개인정보 수집·이용 동의 (성명, 생년월일, 연락처 / 통신서비스 가입 및 개통 목적)</span></label>'
+  +   '<label class="check" data-ck="2"><input type="checkbox" id="coAgree2"><span class="mk"><svg><use href="#i-check"/></svg></span>'
+  +     '<span>[필수] 단말기 할인·할부 조건 및 청약철회 안내 확인 (공통지원금·직영점할인 6개월 유지, 24개월 약정)</span></label>'
+  +   '<span class="err" id="coAgreeErr">필수 동의 2항목에 동의해 주세요.</span>'
+  + '</div>'
+  + '<div class="dock" style="margin:16px -16px 0">'
+  +   '<div class="p"><div class="lb">할부원금</div><div class="v">'+num(q.devicePay)+'원</div><div class="m">월 '+num(q.monthly)+'원</div></div>'
+  +   '<button class="btn btn-red" type="submit">주문 접수</button>'
+  + '</div>'
+  + '</form>';
+  $('#checkoutBody').innerHTML = body;
+  bindCheckout();
+}
+function bindCheckout(){
+  $$('#rcList .rc').forEach(function(l){
+    l.addEventListener('click', function(){
+      $$('#rcList .rc').forEach(function(x){ x.classList.remove('on'); });
+      l.classList.add('on');
+      l.querySelector('input').checked = true;
+      $('#branchField').classList.toggle('hide', l.dataset.r!=='지점');
+    });
+  });
+  var iw = $('#internetWrap'), ic = $('#coInternet');
+  iw.addEventListener('click', function(e){
+    e.preventDefault();
+    ic.checked = !ic.checked;
+    iw.classList.toggle('on', ic.checked);
+  });
+  var a1 = $('#coAgree1'), a2 = $('#coAgree2'), all = $('#coAll');
+  function refresh(){
+    var w = $('#allWrap');
+    $('#allWrap').classList.toggle('on', a1.checked && a2.checked);
+    all.checked = a1.checked && a2.checked;
+    if (a1.checked && a2.checked) $('#coAgreeErr').classList.remove('show');
+    $$('#agreePanel .check[data-ck]').forEach(function(l){
+      var inp = l.querySelector('input'); l.classList.toggle('on', inp.checked);
+    });
+  }
+  [a1,a2].forEach(function(i){ i.addEventListener('change', refresh); });
+  $('#allWrap').addEventListener('click', function(e){
+    e.preventDefault();
+    var next = !(a1.checked && a2.checked);
+    a1.checked = next; a2.checked = next; refresh();
+  });
+  $('#coForm').addEventListener('submit', submitOrder);
+}
+
+function digits(s){ return String(s||'').replace(/\D/g,''); }
+function submitOrder(e){
+  e.preventDefault();
+  var d = dev(S.devId), o = S.opt, q = quote(d, o);
+  var name = $('#coName').value.trim();
+  var phone = digits($('#coPhone').value);
+  var birth = $('#coBirth').value.trim();
+  var receipt = ($$('input[name=receipt]').filter(function(i){ return i.checked; })[0]||{}).value || '택배';
+  var branch = $('#coBranch') ? $('#coBranch').value : '';
+  var a1 = $('#coAgree1').checked, a2 = $('#coAgree2').checked;
+  var bad = false;
+  function mark(id, errId, cond){
+    var inp = $(id), err = $(errId);
+    if (!cond){ bad = true; inp.classList.add('bad'); err.classList.add('show'); } else { inp.classList.remove('bad'); err.classList.remove('show'); }
+  }
+  mark('#coName','#coNameErr', name.length>=2);
+  mark('#coPhone','#coPhoneErr', /^01[016789]\d{7,8}$/.test(phone));
+  mark('#coBirth','#coBirthErr', /^[0-9]{6}$/.test(birth));
+  if (receipt==='지점') mark('#coBranch','#coBranchErr', !!branch);
+  if (!(a1&&a2)){ bad = true; $('#coAgreeErr').classList.add('show'); } else { $('#coAgreeErr').classList.remove('show'); }
+  if (bad){
+    var firstBad = $('.input.bad') || $('#agreePanel');
+    if (firstBad) firstBad.scrollIntoView({behavior:'smooth', block:'center'});
+    toast('입력하지 않았거나 형식이 맞지 않는 항목이 있어요');
+    return;
+  }
+  var now = new Date();
+  var pad = function(n){ return (n<10?'0':'')+n; };
+  var rnd = Math.random().toString(36).slice(2,6).toUpperCase();
+  var no = 'MP'+now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate())+'-'+rnd;
+  var capLbl = d.caps[o.capIdx][0]>=1000 ? (d.caps[o.capIdx][0]/1000)+'TB' : d.caps[o.capIdx][0]+'GB';
+  var col = d.colors[o.colorIdx]||d.colors[0];
+  var rec = {
+    no:no, at:now.toISOString(), atText: now.getFullYear()+'.'+pad(now.getMonth()+1)+'.'+pad(now.getDate())+' '+pad(now.getHours())+':'+pad(now.getMinutes()),
+    name:name, phone:phone, birth:birth, receipt:receipt, branch:branch,
+    internet: $('#coInternet').checked,
+    model:d.name, tel:d.tel, order:o.order, cap:capLbl, color:col?col[1]:'',
+    plan:q.plan[1], planPrice:q.bill, disc:o.disc, halbu:o.halbu,
+    gp:q.gp, pp:q.pp, devicePay:q.devicePay, monthly:q.monthly,
+    status:'접수 완료'
+  };
+  lsSet('mp.order.'+no, rec);
+  pushOrderIndex(no);
+  S.lastOrder = rec;
+  renderDone(rec);
+  go('done');
+  toast('주문 접수 완료 · '+no);
+}
+function renderDone(r){
+  var body = ''
+  + '<div class="panel done-card">'
+  +   '<div class="done-mark"><svg><use href="#i-check"/></svg></div>'
+  +   '<h2>주문이 접수되었습니다</h2>'
+  +   '<p>메카폰 고객센터가 확인 후 <b>1566-6656</b>로 연락드립니다.<br>상담 시간 평일·토요일 10:00~19:00 (일·공휴일 휴무)</p>'
+  +   '<div class="order-no"><span>주문번호</span><b>'+esc(r.no)+'</b></div>'
+  +   '<div class="ok-rows">'
+  +     '<div><span>주문 상품</span><b>'+esc(r.model)+' · '+esc(r.cap)+'</b></div>'
+  +     '<div><span>가입 조건</span><b>'+TEL_LABEL[r.tel]+' · '+ORDER_LABEL[r.order]+' · '+(r.disc==='public'?'공통지원금':'선택약정 25%')+'</b></div>'
+  +     '<div><span>요금제</span><b>'+esc(r.plan)+' '+num(r.planPrice)+'원</b></div>'
+  +     '<div><span>할부원금</span><b>'+num(r.devicePay)+'원</b></div>'
+  +     '<div><span>수령 방법</span><b>'+esc(r.receipt==='지점' ? '지점 상담 · '+r.branch : r.receipt+' 수령')+'</b></div>'
+  +   '</div>'
+  + '</div>'
+  + '<div style="display:grid;gap:8px;margin-top:14px">'
+  +   '<button class="btn btn-red btn-block" data-act="track-now">주문/배송조회에서 확인</button>'
+  +   '<a class="btn btn-line btn-block" href="tel:15666656"><svg style="width:16px;height:16px"><use href="#i-phone"/></svg> 1566-6656 전화 상담</a>'
+  +   '<button class="btn btn-line btn-block" data-go="home">홈으로</button>'
+  + '</div>'
+  + '<div class="notice" style="margin-top:16px"><span><b>안내</b> — 이 화면은 새 온라인몰 시안입니다. 접수된 주문은 이 기기에만 저장되며 실제 개통·배송은 고객센터 확인 후 진행됩니다.</span></div>';
+  $('#doneBody').innerHTML = body;
+}
+
+/* ---------- orders ---------- */
+function renderOrders(){
+  var list = orderIndex().map(function(no){ return lsGet('mp.order.'+no, null); }).filter(Boolean);
+  var wrap = $('#recentWrap');
+  if (list.length){
+    wrap.classList.remove('hide');
+    $('#recentList').innerHTML = list.map(function(r){
+      return '<li><button data-act="track-order" data-no="'+esc(r.no)+'">'
+        + '<span><span class="no">'+esc(r.no)+'</span><span class="nm">'+esc(r.model)+' · '+esc(r.atText)+'</span></span>'
+        + '<span class="st">'+esc(r.status||'접수 완료')+'</span></button></li>';
+    }).join('');
+  } else {
+    wrap.classList.add('hide');
+  }
+  $('#trackResult').classList.add('hide');
+  $('#trackErr').classList.remove('show');
+}
+function trackOrder(no){
+  var r = lsGet('mp.order.'+String(no).trim().toUpperCase(), null) || lsGet('mp.order.'+String(no).trim(), null);
+  if (!r){ $('#trackResult').classList.add('hide'); $('#trackErr').classList.add('show'); return; }
+  $('#trackErr').classList.remove('show');
+  var host = $('#trackResult');
+  host.classList.remove('hide');
+  host.innerHTML = '<div class="panel">'
+    + '<div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap">'
+    +   '<b class="mono" style="font-size:16px">'+esc(r.no)+'</b>'
+    +   '<span class="st" style="font-size:11px;font-weight:800;color:var(--brand-deep);background:var(--brand-soft);border-radius:999px;padding:3px 8px">'+esc(r.status||'접수 완료')+'</span>'
+    +   '<span class="tiny" style="margin-left:auto">'+esc(r.atText)+'</span>'
+    + '</div>'
+    + '<div class="track">'
+    +   '<div class="tk done"><div class="l"></div><div><div class="t">주문 접수</div><div class="d">'+esc(r.atText)+' · '+esc(r.model)+' '+esc(r.cap)+'</div></div></div>'
+    +   '<div class="tk now"><div class="l"></div><div><div class="t">상담 대기</div><div class="d">담당자 확인 후 1566-6656로 연락드립니다.</div></div></div>'
+    +   '<div class="tk"><div class="l"></div><div><div class="t">개통 진행</div><div class="d">명의자 본인인증 후 개통 (보통 당일)</div></div></div>'
+    +   '<div class="tk"><div class="l"></div><div><div class="t">'+(r.receipt==='지점'?'지점 상담':'발송')+'</div><div class="d">'+(r.receipt==='지점' ? '지점 방문 상담 · '+esc(r.branch) : '개통 후 영업일 1~2일 내 발송')+'</div></div></div>'
+    + '</div>'
+    + '<div class="ok-rows" style="margin-top:14px">'
+    +   '<div><span>가입 조건</span><b>'+TEL_LABEL[r.tel]+' · '+ORDER_LABEL[r.order]+'</b></div>'
+    +   '<div><span>요금제</span><b>'+esc(r.plan)+' '+num(r.planPrice)+'원</b></div>'
+    +   '<div><span>할부원금</span><b>'+num(r.devicePay)+'원</b></div>'
+    +   '<div><span>수령 방법</span><b>'+esc(r.receipt==='지점' ? '지점 상담 · '+r.branch : r.receipt+' 수령')+'</b></div>'
+    + '</div>'
+    + '<p class="tiny" style="margin:12px 0 0">이 시안에서는 접수 단계까지만 표시됩니다. 실제 진행 상황은 고객센터 1566-6656로 확인해 주세요.</p>'
+    + '</div>';
+}
+
+/* ---------- qna ---------- */
+function qnaIndex(){ return lsGet('mp.qnas', []) || []; }
+function renderMyQna(){
+  var list = qnaIndex().map(function(id){ return lsGet('mp.qna.'+id, null); }).filter(Boolean);
+  var wrap = $('#myQnaWrap');
+  if (!list.length){ wrap.classList.add('hide'); return; }
+  wrap.classList.remove('hide');
+  $('#myQnaList').innerHTML = list.map(function(q){
+    return '<li><div style="width:100%">'
+      + '<div style="display:flex;gap:8px;align-items:baseline"><b class="mono" style="font-size:12px">'+esc(q.id)+'</b>'
+      + '<span class="tiny" style="margin-left:auto">'+esc(q.atText)+'</span></div>'
+      + '<div style="font-size:13px;font-weight:700;margin-top:4px">'+esc(q.text.slice(0,60))+(q.text.length>60?'…':'')+'</div>'
+      + '<div class="tiny" style="margin-top:3px">'+esc(q.name)+' · '+(q.secret?'비밀 문의':'공개 문의')+' · 답변 대기</div>'
+      + '</div></li>';
+  }).join('');
+}
+function submitQna(e){
+  e.preventDefault();
+  var name = $('#qnName').value.trim();
+  var phone = digits($('#qnPhone').value);
+  var text = $('#qnTitle').value.trim();
+  var bad = false;
+  function mark(sel, err, cond){ var i=$(sel), er=$(err); if(!cond){bad=true;i.classList.add('bad');er.classList.add('show');} else {i.classList.remove('bad');er.classList.remove('show');} }
+  mark('#qnName','#qnNameErr', name.length>=2);
+  mark('#qnPhone','#qnPhoneErr', /^01[016789]\d{7,8}$/.test(phone));
+  mark('#qnTitle','#qnTitleErr', text.length>=5);
+  if (bad){ return; }
+  var now = new Date();
+  var pad = function(n){ return (n<10?'0':'')+n; };
+  var id = 'Q'+now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate())+'-'+Math.random().toString(36).slice(2,5).toUpperCase();
+  var rec = {id:id, name:name, phone:phone, text:text, secret:$('#qnSecret').checked,
+    atText: now.getFullYear()+'.'+pad(now.getMonth()+1)+'.'+pad(now.getDate())+' '+pad(now.getHours())+':'+pad(now.getMinutes())};
+  lsSet('mp.qna.'+id, rec);
+  var idx = qnaIndex(); idx.unshift(id); lsSet('mp.qnas', idx.slice(0,20));
+  $('#qnaForm').reset();
+  $$('#qnaForm .input').forEach(function(i){ i.classList.remove('bad'); });
+  $$('#qnaForm .err').forEach(function(i){ i.classList.remove('show'); });
+  renderMyQna();
+  toast('문의가 접수되었습니다. ('+id+')');
+}
+
+/* ---------- modals ---------- */
+function openModal(kind){
+  $('#modalTitle').textContent = kind==='terms' ? '이용약관' : '개인정보처리방침';
+  $('#modalBody').innerHTML = kind==='terms' ? C.terms : C.privacy;
+  $('#modal').classList.add('on');
+  $('#modalBody').scrollTop = 0;
+}
+function closeModal(){ $('#modal').classList.remove('on'); }
+
+/* ---------- events ---------- */
+document.addEventListener('click', function(e){
+  var t = e.target.closest('[data-act],[data-go],[data-modal],[data-scroll],[data-reset],[data-tel],[data-view],[data-order],[data-back]');
+  if (!t) return;
+  var act = t.dataset.act;
+  if (t.hasAttribute('data-back')){ back(); return; }
+  if (act==='open-dev'){ openDevice(t.dataset.id); return; }
+  if (act==='set-tel'){ switchTel(t.dataset.id); return; }
+  if (act==='set-color'){ S.opt.colorIdx = +t.dataset.i; paintDetail(); return; }
+  if (act==='set-cap'){ S.opt.capIdx = +t.dataset.i; paintDetail(); return; }
+  if (act==='set-order'){ S.opt.order = t.dataset.o; $('#dSub').textContent = TEL_LABEL[dev(S.devId).tel]+' · '+ORDER_LABEL[S.opt.order]; paintDetail(); return; }
+  if (act==='set-disc'){ S.opt.disc = t.dataset.d; renderDetail(); window.scrollTo(0, window.scrollY); return; }
+  if (act==='set-halbu'){ S.opt.halbu = t.dataset.h; paintDetail(); return; }
+  if (act==='open-plan'){ openPlanSheet(); return; }
+  if (act==='set-plan'){ S.opt.planIdx = +t.dataset.i; closePlanSheet(); paintDetail(); return; }
+  if (act==='checkout'){ renderCheckout(); go('checkout'); return; }
+  if (act==='back'){ back(); return; }
+  if (act==='faq'){ t.parentNode.classList.toggle('open'); return; }
+  if (act==='faq-cat'){ S.faqCat = t.dataset.c; renderFaq(); return; }
+  if (act==='br-region'){ S.brRegion = t.dataset.r; renderBranches(); return; }
+  if (act==='track-now'){ go('orders'); trackOrder(S.lastOrder?S.lastOrder.no:''); return; }
+  if (act==='track-order'){ $('#trackNo').value = t.dataset.no; trackOrder(t.dataset.no); return; }
+  if (t.dataset.go){ go(t.dataset.go); return; }
+  if (t.dataset.modal){ openModal(t.dataset.modal); return; }
+  if (t.dataset.scroll){ var el = document.getElementById(t.dataset.scroll); if (el) el.scrollIntoView({behavior:'smooth', block:'start'}); return; }
+  if (t.dataset.reset){ S.tel='ALL'; S.order='ALL'; S.q=''; $('#q').value=''; syncSeg(); renderGrid(); return; }
+  if (t.dataset.tel){
+    S.tel = t.dataset.tel;
+    if (S.view!=='home') go('home'); else { syncSeg(); renderGrid(); syncTabs(); }
+    return;
+  }
+  if (t.dataset.order){
+    S.order = t.dataset.order; syncSeg(); renderGrid(); return;
+  }
+  if (t.dataset.view){
+    if (t.dataset.view==='home'){ S.tel = t.dataset.tel || 'ALL'; syncSeg(); renderGrid(); }
+    go(t.dataset.view);
+    return;
+  }
+});
+function syncSeg(){
+  $$('#segTel button').forEach(function(b){ b.classList.toggle('on', b.dataset.tel===S.tel); });
+  $$('#segOrder button').forEach(function(b){ b.classList.toggle('on', b.dataset.order===S.order); });
+}
+$('#q').addEventListener('input', function(e){ S.q = e.target.value; renderGrid(); });
+$('#qnaForm').addEventListener('submit', submitQna);
+$('#planQ').addEventListener('input', function(e){ renderPlanRows(e.target.value); });
+$('#sheetMask').addEventListener('click', closePlanSheet);
+$('#modalClose').addEventListener('click', closeModal);
+$('#modal').addEventListener('click', function(e){ if (e.target.id==='modal') closeModal(); });
+$('#trackBtn').addEventListener('click', function(){ trackOrder($('#trackNo').value); });
+$('#trackNo').addEventListener('keydown', function(e){ if (e.key==='Enter'){ e.preventDefault(); trackOrder($('#trackNo').value); } });
+['#qnSecret'].forEach(function(s){});
+$('#qnSecretWrap').addEventListener('click', function(e){
+  var i = $('#qnSecret');
+  if (e.target!==i) i.checked = !i.checked;
+  $('#qnSecretWrap').classList.toggle('on', i.checked);
+});
+
+/* ---------- init ---------- */
+function heroArt(){
+  var pairs = [['.ph-main','228'], ['.ph-back','229']];
+  pairs.forEach(function(pr){
+    var el = document.querySelector(pr[0]), d = dev(pr[1]);
+    if (!el || !d) return;
+    var n = Math.max(1, d.colors.length);
+    el.style.backgroundImage = 'url(./assets/'+d.sprite+')';
+    el.style.backgroundSize = (n*100)+'% 100%';
+    el.style.backgroundPosition = '0% 50%';
+  });
+}
+function init(){
+  heroArt();
+  syncSeg();
+  renderGrid();
+  renderDeals();
+  renderFaq();
+  renderBranches();
+  renderOrders();
+  renderMyQna();
+  show();
+  if (navStack.length===1){ try{ history.replaceState({n:1}, '', '#'+S.view); }catch(e){} }
+}
+init();
+})();
