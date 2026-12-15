@@ -249,7 +249,7 @@ function renderGrid(){
   $('#listTitle').textContent = S.tel==='ALL' ? '이달의 특가폰' : telTxt+' 특가';
   $('#listSub').textContent = (S.order==='ALL' ? '가입유형별 최저 조건' : ORDER_LABEL[S.order]+' 조건')
     + ' 기준, 할부원금이 낮은 순으로 보여드립니다.';
-  $('#listNote').textContent = '표시 금액은 출고가 – 공통지원금 – 메카폰직영점할인 = 할부원금(단말기 실구매가)이며, 24개월 할부 시 연 5.9% 할부수수료가 적용됩니다. 기준 요금제는 개통일 포함 6개월 유지 조건입니다. 재고는 12월 15일 단가표·통신사 재고표 기준이며, 재고가 없는 용량·색상은 "재고없음"으로 표시됩니다.';
+  $('#listNote').textContent = '표시 금액은 출고가 – 공통지원금 – 메카폰직영점할인 = 할부원금(단말기 실구매가)이며, 24개월 할부 시 연 5.9% 할부수수료가 적용됩니다. 기준 요금제는 개통일 포함 6개월 유지 조건입니다. 가격은 LG U+ 12월 14일 단가표 · SKT·KT 12월 15일 단가표, 재고는 통신사 재고표 기준이며, 재고가 없는 용량·색상은 "재고없음"으로 표시됩니다.';
 }
 function renderDeals(){
   var list = DEVS.map(function(d){ var o=defOpt(d); return {d:d, q:quote(d,o)}; })
