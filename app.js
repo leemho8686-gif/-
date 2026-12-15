@@ -18,8 +18,9 @@ function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,
 function dev(id){ return DEVS.filter(function(d){ return d.id===id; })[0]; }
 function plans(tel){ return PLAN[tel]||[]; }
 function planOf(d, idx){ return plans(d.tel)[idx]; }
-function isRecPlan(tel, p){
+function isRecPlan(tel, p, d){
   if (!p) return false;
+  if (d && d.rec) return p[2]===d.rec;
   if (tel==='SKT') return p[2]===109000;
   if (tel==='KT') return p[2]===110000;
   if (tel==='LGU+') return p[2]===115000;
@@ -27,16 +28,13 @@ function isRecPlan(tel, p){
 }
 function promoIdx(d){
   var list = plans(d.tel);
-  for (var i=0;i<list.length;i++){
-    if (list[i][0]===d.promo && isRecPlan(d.tel, list[i])) return i;
-  }
   for (var j=0;j<d.plans.length;j++){
     var p = list[d.plans[j]];
-    if (isRecPlan(d.tel, p)) return d.plans[j];
+    if (p && isRecPlan(d.tel, p, d)) return d.plans[j];
   }
   for (var k=0;k<list.length;k++){ if (list[k][0]===d.promo) return k; }
   for (var m=0;m<d.plans.length;m++){ if (list[d.plans[m]]) return d.plans[m]; }
-  return 0;
+  return d.plans && d.plans[0] || 0;
 }
 function availIdx(d){ return d.plans; }
 
@@ -56,10 +54,9 @@ function curTier(d, o){
   var p = planOf(d, o.planIdx) || plans(d.tel)[0];
   return tierOf(d, p ? p[2] : REC_PRICE[d.tel]);
 }
-/* 용량별 단가 override 는 LG U+ 만 요금제 구간에 따라 적용한다.
-   (SKT·KT 는 지금처럼 기준 요금제 단가로 표시) */
+/* 용량별 단가 override — 요금제 구간이 바뀌면 3사 모두 재계산 */
 function tierCapInfo(d, capIdx, t){
-  return capInfo(d, capIdx, d.tel === 'LGU+' ? t : null);
+  return capInfo(d, capIdx, t);
 }
 function stockMap(d, capIdx){
   if (!d.stock) return null;
@@ -144,7 +141,7 @@ function defOpt(d){
 
 /* ---------- state ---------- */
 var S = { view:'home', tel:'ALL', order:'ALL', q:'', brRegion:'전체', faqCat:'전체',
-          devId:null, opt:null, lastOrder:null };
+          devId:null, opt:null, lastOrder:null, dpAck:{} };
 var navStack = ['home'];
 
 /* ---------- views ---------- */
@@ -213,12 +210,13 @@ function cardHTML(d, idx){
   if (S.order!=='ALL') o.order = S.order;
   var q = quote(d, o);
   var img = './'+(d.img||('assets/card/'+d.id+'.webp'));
-  var hot = !q.oos && q.rate>=80;
+  var hot = !q.oos && q.rate>0;
   return '<button class="card'+(q.oos?' is-oos':'')+'" data-act="open-dev" data-id="'+d.id+'">'
     + '<div class="card-media">'
     +   '<img src="'+img+'" alt="'+esc(d.name)+'" loading="lazy" decoding="async">'
     +   '<span class="card-tag car" style="background:'+CAR_COLOR[d.tel]+'">'+TEL_LABEL[d.tel]+'</span>'
     +   (q.oos ? '<span class="card-oos">재고 없음</span>' : '')
+    +   (d.dp ? '<span class="card-dp">DP모델</span>' : '')
     +   (hot ? '<span class="card-rate">'+q.rate+'%</span>' : '')
     + '</div>'
     + '<div class="card-name">'+esc(d.name)+'</div>'
@@ -349,6 +347,7 @@ function renderDetail(){
    + '<div class="d-media">'
    + '<div class="gallery">'
    +   '<div class="badge-tl"><span class="pill red">'+TEL_LABEL[d.tel]+'</span>'
+   +     (d.dp ? '<span class="pill dpp">DP모델</span>' : '')
    +     (o.disc==='public' ? '<span class="pill gold">공통지원금</span>' : '<span class="pill gold">선택약정 25%</span>')+'</div>'
    +   '<div class="gimg" id="dImg" role="img" aria-label="'+esc(d.name)+'"></div>'
    + '</div>'
@@ -363,12 +362,14 @@ function renderDetail(){
    + '<div class="opt"><div class="opt-head"><span class="lb">색상</span><span class="val" id="colorVal"></span></div>'
    +   '<div class="chips" id="colorChips"></div></div>'
    + '<div class="opt"><div class="opt-head"><span class="lb">가입유형</span></div>'
-   +   '<div class="chips" id="orderChips"></div></div>'
+   +   '<div class="chips" id="orderChips"></div>'
+   +   '<div class="open-time" id="openTime"></div></div>'
    + '<div class="opt"><div class="opt-head"><span class="lb">할인 방식</span></div>'
    +   '<div class="chips" id="discChips"></div>'
    +   '<p class="tiny" style="margin:7px 2px 0" id="discNote"></p></div>'
    + '<div class="opt"><div class="opt-head"><span class="lb">요금제</span><span class="val" id="planVal"></span></div>'
-   +   '<button class="plan-btn" id="planBtn" data-act="open-plan"><span class="n" id="planName"></span><span class="plan-rec hide" id="planRec">추천</span><span class="p" id="planPrice"></span><svg><use href="#i-chev"/></svg></button></div>'
+   +   '<button class="plan-btn" id="planBtn" data-act="open-plan"><span class="n" id="planName"></span><span class="plan-rec hide" id="planRec">추천</span><span class="p" id="planPrice"></span><svg><use href="#i-chev"/></svg></button>'
+   +   '<p class="plan-desc" id="planDesc"></p></div>'
    + '<div class="opt"><div class="opt-head"><span class="lb">할부</span></div>'
    +   '<div class="chips" id="halbuChips"></div></div>'
    + '<div id="rcBox"></div>'
@@ -387,7 +388,10 @@ function renderDetail(){
    +   '</div>'
    +   '<p class="pg-foot">※ 선택약정(25% 요금할인) 개통은 보통 M+3개월(93~125일) 이후 변경 가능합니다. 통신사 정책 및 일부 특수 요금제에 따라 달라질 수 있으니 정확한 기준은 1566-6656 또는 통신사 고객센터에서 확인해 주세요.</p>'
    + '</div>'
-   + '<div class="notice" style="margin-top:12px"><span><b>개통 안내</b> — 재고가 있는 기종은 보통 당일 개통됩니다. 주문 후 이명호 팀장이 1566-6656로 연락드려 조건을 확인합니다.</span></div>'
+   + '<div class="notice" style="margin-top:12px"><span><b>개통 안내</b> — <b>기기변경</b>은 평일 접수 기준 <b>당일 개통</b>이 진행됩니다. <b>번호이동</b>은 통신사 전산·물량 상황에 따라 개통이 다소 지연될 수 있으며 <b>최대 10일가량</b> 소요될 수 있습니다. 주문 후 이명호 팀장이 1566-6656로 연락드려 조건을 확인합니다.</span></div>'
+   + (d.kids ? '<div class="kids-box"><div class="kb-head"><b>U+키즈폰 결합 조건부 추가 할인</b><span class="kb-badge">최대 +32만 원</span></div>'
+   +   '<p>010 신규가입 + 청소년요금제(28군 주니어) + 공통지원금 개통 + <b>당월 내 결합 완료</b> 조건을 모두 충족하면 <b>청소년결합 +12만 원</b>, <b>키즈폰활성화 +20만 원</b>이 더해져 최대 <b>+32만 원</b> 추가 할인이 적용됩니다.</p>'
+   +   '<p class="kb-foot">결합하지 않거나 MNP·기기변경으로 개통하는 경우에는 기본 지원금만 적용됩니다. (지원금 조건 D+180일 유지)</p></div>' : '')
    + '</div>'
    + '</div>'
    + '<div class="dock"><div class="p"><div class="lb">할부원금 (단말기 실구매가)</div><div class="v" id="dockPrice"></div><div class="m" id="dockMonth"></div></div>'
@@ -449,12 +453,22 @@ function paintDetail(){
     $('#discNote').textContent = '신규가입 조건은 통신사 정책에 따른 공통지원금 기준입니다. 표에 없는 가입유형은 재고 없음으로 표시됩니다.';
   }
   var p = planOf(d, o.planIdx);
-  var rec = isRecPlan(d.tel, p);
+  var rec = isRecPlan(d.tel, p, d);
   $('#planVal').textContent = p ? p[1] : '';
   $('#planName').textContent = p ? p[1] : '';
   $('#planPrice').textContent = p ? won(p[2]) : '';
   $('#planBtn').classList.toggle('rec', rec);
   $('#planRec').classList.toggle('hide', !rec);
+  var pd = $('#planDesc');
+  if (pd) pd.textContent = p && p[3] ? p[3] : '';
+  var ot = $('#openTime');
+  if (ot){
+    ot.innerHTML = o.order==='UPGRADE'
+      ? '<span class="ot-i on">기기변경 · 평일 접수 시 <b>당일 개통</b></span><span class="ot-i">번호이동 · 최대 <b>10일</b> 소요</span>'
+      : o.order==='PORT'
+        ? '<span class="ot-i">기기변경 · 평일 접수 시 <b>당일 개통</b></span><span class="ot-i on">번호이동 · 통신사 사정에 따라 최대 <b>10일</b> 지연</span>'
+        : '<span class="ot-i on">신규가입 · 통신사 심사 후 개통</span><span class="ot-i">번호이동 · 최대 <b>10일</b> 소요</span>';
+  }
   $('#halbuChips').innerHTML = [['cash','일시불'],['24','24개월']].map(function(x){
     return '<button class="chip'+(o.halbu===x[0]?' on':'')+'" data-act="set-halbu" data-h="'+x[0]+'">'+x[1]+'</button>';
   }).join('');
@@ -494,9 +508,22 @@ function switchTel(id){
   renderDetail();
   window.scrollTo(0,0);
 }
+function dpNotice(d){
+  var n = (D.notice && D.notice.dp) || {};
+  var m = $('#dpModal');
+  if (!m) return;
+  $('#dpTitle').textContent = n.title || '⚠️ DP(전시)모델 안내';
+  $('#dpBody').textContent = n.body || '';
+  $('#dpOk').textContent = n.button || '확인하고 보기';
+  m.classList.add('on');
+  $('#dpOk').dataset.id = d.id;
+}
 function openDevice(id){
+  var d = dev(id);
+  if (!d) return;
+  if (d.dp && !S.dpAck[id]){ dpNotice(d); S.dpAck[id] = true; return; }
   S.devId = id;
-  S.opt = defOpt(dev(id));
+  S.opt = defOpt(d);
   renderDetail();
   go('detail');
 }
@@ -520,12 +547,13 @@ function renderPlanRows(q){
   var rows = idxs.filter(function(i){ return list[i] && (!q || list[i][1].replace(/\s+/g,'').toLowerCase().indexOf(q)>=0); })
     .map(function(i){
       var p = list[i];
-      var rec = isRecPlan(d.tel, p);
+      var rec = isRecPlan(d.tel, p, d);
       return '<button class="plan-row'+(i===o.planIdx?' on':'')+(rec?' rec':'')+'" data-act="set-plan" data-i="'+i+'">'
         + '<span class="n">'+esc(p[1])+'</span>'
         + (rec ? '<span class="plan-rec">추천</span>' : '')
         + '<span class="p">'+num(p[2])+'원</span>'
-        + '<svg class="tick"><use href="#i-check"/></svg></button>';
+        + '<svg class="tick"><use href="#i-check"/></svg>'
+        + (p[3] ? '<span class="pdesc">'+esc(p[3])+'</span>' : '')+'</button>';
     }).join('');
   $('#sheetBody').innerHTML = rows || '<p class="tiny" style="padding:16px 8px">검색 결과가 없습니다.</p>';
 }
@@ -556,6 +584,15 @@ function renderCheckout(){
   +     '<input class="input" id="coBirth" inputmode="numeric" maxlength="6" placeholder="900101" autocomplete="off">'
   +     '<span class="hint">주민등록번호 전체는 수집하지 않습니다.</span>'
   +     '<span class="err" id="coBirthErr">생년월일 6자리(숫자)를 입력해 주세요.</span></div>'
+  + '</div>'
+  + '<div class="panel" style="margin-top:12px">'
+  +   '<div class="sec-head" style="margin-bottom:8px"><div><h2 style="font-size:15px">개통 소요 시간 안내</h2>'
+  +     '<p>'+(ORDER_LABEL[o.order])+' 조건으로 접수됩니다.</p></div></div>'
+  +   '<ul class="ot-list">'
+  +     '<li><b>기기변경</b> — 평일 접수 기준 <b>당일 개통</b>이 진행됩니다.</li>'
+  +     '<li><b>번호이동</b> — 통신사 전산·물량 상황에 따라 개통이 다소 지연될 수 있으며 <b>최대 10일가량</b> 소요될 수 있습니다.</li>'
+  +   '</ul>'
+  +   (d.kids ? '<p class="ot-kids">010 신규가입 + 청소년요금제 + 공통지원금 개통 + 당월 내 결합 완료 시 최대 +32만 원 추가 할인(청소년결합 +12만·키즈폰활성화 +20만)이 적용됩니다.</p>' : '')
   + '</div>'
   + '<div class="panel" style="margin-top:12px">'
   +   '<div class="sec-head" style="margin-bottom:10px"><div><h2 style="font-size:15px">수령 방법 선택</h2><p>지역과 일정에 맞는 방법을 골라 주세요.</p></div></div>'
@@ -733,7 +770,7 @@ function trackOrder(no){
     + '<div class="track">'
     +   '<div class="tk done"><div class="l"></div><div><div class="t">주문 접수</div><div class="d">'+esc(r.atText)+' · '+esc(r.model)+' '+esc(r.cap)+'</div></div></div>'
     +   '<div class="tk now"><div class="l"></div><div><div class="t">상담 대기</div><div class="d">담당자 확인 후 1566-6656로 연락드립니다.</div></div></div>'
-    +   '<div class="tk"><div class="l"></div><div><div class="t">개통 진행</div><div class="d">명의자 본인인증 후 개통 (보통 당일)</div></div></div>'
+    +   '<div class="tk"><div class="l"></div><div><div class="t">개통 진행</div><div class="d">명의자 본인인증 후 개통 · '+(r.order==='UPGRADE' ? '기기변경은 평일 접수 시 당일' : '번호이동은 통신사 사정에 따라 최대 10일')+'</div></div></div>'
     +   '<div class="tk"><div class="l"></div><div><div class="t">'+(r.receipt==='지점'?'지점 상담':'발송')+'</div><div class="d">'+(r.receipt==='지점' ? '지점 방문 상담 · '+esc(r.branch) : '개통 후 영업일 1~2일 내 발송')+'</div></div></div>'
     + '</div>'
     + '<div class="ok-rows" style="margin-top:14px">'
@@ -848,6 +885,15 @@ $('#qnaForm').addEventListener('submit', submitQna);
 $('#planQ').addEventListener('input', function(e){ renderPlanRows(e.target.value); });
 $('#sheetMask').addEventListener('click', closePlanSheet);
 $('#modalClose').addEventListener('click', closeModal);
+function closeDp(){ $('#dpModal').classList.remove('on'); }
+$('#dpClose').addEventListener('click', closeDp);
+$('#dpCancel').addEventListener('click', closeDp);
+$('#dpModal').addEventListener('click', function(e){ if (e.target.id==='dpModal') closeDp(); });
+$('#dpOk').addEventListener('click', function(e){
+  var id = e.currentTarget.dataset.id; closeDp();
+  var d = dev(id); if (!d) return;
+  S.devId = id; S.opt = defOpt(d); renderDetail(); go('detail');
+});
 $('#modal').addEventListener('click', function(e){ if (e.target.id==='modal') closeModal(); });
 $('#trackBtn').addEventListener('click', function(){ trackOrder($('#trackNo').value); });
 $('#trackNo').addEventListener('keydown', function(e){ if (e.key==='Enter'){ e.preventDefault(); trackOrder($('#trackNo').value); } });
