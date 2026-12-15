@@ -47,10 +47,19 @@ function recTier(d){
   for (var i=0;i<d.tiers.length;i++){ if (d.tiers[i][0]===REC_PRICE[d.tel]) return d.tiers[i]; }
   return null;
 }
-function capInfo(d, capIdx){
-  var t = recTier(d);
+function capInfo(d, capIdx, tier){
+  var t = tier || recTier(d);
   if (!t || !t[4]) return null;
   return t[4][capIdx] || t[4][0] || null;
+}
+function curTier(d, o){
+  var p = planOf(d, o.planIdx) || plans(d.tel)[0];
+  return tierOf(d, p ? p[2] : REC_PRICE[d.tel]);
+}
+/* 용량별 단가 override 는 LG U+ 만 요금제 구간에 따라 적용한다.
+   (SKT·KT 는 지금처럼 기준 요금제 단가로 표시) */
+function tierCapInfo(d, capIdx, t){
+  return capInfo(d, capIdx, d.tel === 'LGU+' ? t : null);
 }
 function stockMap(d, capIdx){
   if (!d.stock) return null;
@@ -101,7 +110,7 @@ function quote(d, o){
   var gp = t ? gpo(t[1], o.order) : 0;
   var pp = (t && t[2]) ? t[2][o.order] : 0;
   var ps = (t && t[3]) ? (t[3][o.order]||0) : 0;
-  var ci = capInfo(d, o.capIdx);
+  var ci = tierCapInfo(d, o.capIdx, t);
   if (ci){
     gp = gpo(ci[0], o.order);
     pp = ci[1] ? ci[1][o.order] : 0;
@@ -424,7 +433,7 @@ function paintDetail(){
       + '</button>';
   }).join('');
   $('#orderChips').innerHTML = ['PORT','UPGRADE','NEW'].map(function(k){
-    var ci = capInfo(d, o.capIdx);
+    var ci = tierCapInfo(d, o.capIdx, curTier(d, o));
     var pp = ci ? ci[1][k] : 0;
     var bad = (typeof pp !== 'number');
     return '<button class="chip'+(o.order===k?' on':'')+(bad?' dim':'')+'" data-act="set-order" data-o="'+k+'">'+ORDER_LABEL[k]
