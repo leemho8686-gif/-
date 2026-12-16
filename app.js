@@ -832,19 +832,45 @@ function renderTrack(r){
 
 /* ---------- qna ---------- */
 function qnaIndex(){ return lsGet('mp.qnas', []) || []; }
+var qnaSyncing = false;
 function renderMyQna(){
   var list = qnaIndex().map(function(id){ return lsGet('mp.qna.'+id, null); }).filter(Boolean);
   var wrap = $('#myQnaWrap');
   if (!list.length){ wrap.classList.add('hide'); return; }
   wrap.classList.remove('hide');
   $('#myQnaList').innerHTML = list.map(function(q){
+    var done = q.status === '답변완료';
     return '<li><div style="width:100%">'
       + '<div style="display:flex;gap:8px;align-items:baseline"><b class="mono" style="font-size:12px">'+esc(q.id)+'</b>'
       + '<span class="tiny" style="margin-left:auto">'+esc(q.atText)+'</span></div>'
       + '<div style="font-size:13px;font-weight:700;margin-top:4px">'+esc(q.text.slice(0,60))+(q.text.length>60?'…':'')+'</div>'
-      + '<div class="tiny" style="margin-top:3px">'+esc(q.name)+' · '+(q.secret?'비밀 문의':'공개 문의')+' · 답변 대기</div>'
+      + '<div class="tiny" style="margin-top:3px">'+esc(q.name)+' · '+(q.secret?'비밀 문의':'공개 문의')+' · <b style="color:'+(done?'var(--ok)':'var(--muted)')+'">'+(done?'답변 완료':'답변 대기')+'</b></div>'
+      + (q.answer ? '<div class="tiny" style="margin-top:6px;padding:8px 10px;background:var(--surface2);border:1px solid var(--line);border-radius:8px;white-space:pre-wrap">↳ '+esc(q.answer)+'</div>' : '')
       + '</div></li>';
   }).join('');
+  if (!qnaSyncing){
+    qnaSyncing = true;
+    var pending = list.length;
+    var fin = function(){ if (--pending <= 0){ pending = 0; qnaSyncing = false; } };
+    list.forEach(function(q){
+      apiCall('qnaTrack', {id:q.id, phone:digits(q.phone).slice(-4)}, function(res){
+        try{
+          if (res && res.ok && res.inq){
+            var st = res.inq.status || '답변대기', an = res.inq.answer || '';
+            if (st !== (q.status||'답변대기') || an !== (q.answer||'')){
+              var rec = lsGet('mp.qna.'+q.id, null) || q;
+              rec.status = st; rec.answer = an; rec.answerAt = res.inq.answerAt || '';
+              lsSet('mp.qna.'+q.id, rec);
+              qnaSyncing = false;
+              renderMyQna();
+              return;
+            }
+          }
+        }catch(e){}
+        fin();
+      });
+    });
+  }
 }
 function submitQna(e){
   e.preventDefault();
@@ -857,18 +883,28 @@ function submitQna(e){
   mark('#qnPhone','#qnPhoneErr', /^01[016789]\d{7,8}$/.test(phone));
   mark('#qnTitle','#qnTitleErr', text.length>=5);
   if (bad){ return; }
-  var now = new Date();
-  var pad = function(n){ return (n<10?'0':'')+n; };
-  var id = 'Q'+now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate())+'-'+Math.random().toString(36).slice(2,5).toUpperCase();
-  var rec = {id:id, name:name, phone:phone, text:text, secret:$('#qnSecret').checked,
-    atText: now.getFullYear()+'.'+pad(now.getMonth()+1)+'.'+pad(now.getDate())+' '+pad(now.getHours())+':'+pad(now.getMinutes())};
-  lsSet('mp.qna.'+id, rec);
-  var idx = qnaIndex(); idx.unshift(id); lsSet('mp.qnas', idx.slice(0,20));
-  $('#qnaForm').reset();
-  $$('#qnaForm .input').forEach(function(i){ i.classList.remove('bad'); });
-  $$('#qnaForm .err').forEach(function(i){ i.classList.remove('show'); });
-  renderMyQna();
-  toast('문의가 접수되었습니다. ('+id+')');
+  var secret = $('#qnSecret').checked;
+  var btn = document.querySelector('#qnaForm button[type="submit"]');
+  var label = btn ? btn.textContent : '';
+  if (btn){ btn.disabled = true; btn.textContent = '접수 중…'; }
+  apiCall('qna', {data: JSON.stringify({name:name, phone:phone, text:text, secret:secret})}, function(res){
+    if (btn){ btn.disabled = false; btn.textContent = label || '문의 접수'; }
+    if (!res || !res.ok){
+      toast((res && res.error) || '문의를 접수하지 못했습니다. 잠시 후 다시 시도하거나 1566-6656으로 연락 주세요.');
+      return;
+    }
+    var now = new Date();
+    var pad = function(n){ return (n<10?'0':'')+n; };
+    var rec = {id:res.id, name:name, phone:phone, text:text, secret:secret, status:'답변대기', answer:'',
+      atText: res.at || (now.getFullYear()+'.'+pad(now.getMonth()+1)+'.'+pad(now.getDate())+' '+pad(now.getHours())+':'+pad(now.getMinutes()))};
+    lsSet('mp.qna.'+res.id, rec);
+    var idx = qnaIndex().filter(function(x){ return x!==res.id; }); idx.unshift(res.id); lsSet('mp.qnas', idx.slice(0,20));
+    $('#qnaForm').reset();
+    $$('#qnaForm .input').forEach(function(i){ i.classList.remove('bad'); });
+    $$('#qnaForm .err').forEach(function(i){ i.classList.remove('show'); });
+    renderMyQna();
+    toast('문의가 접수되었습니다. ('+res.id+')');
+  });
 }
 
 /* ---------- modals ---------- */
