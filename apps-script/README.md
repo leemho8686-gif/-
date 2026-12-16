@@ -2,9 +2,22 @@
 
 메카폰 온라인직영점(`https://phonely.co.kr`)의 주문 서버입니다. 기존 「phonely 주문접수」 웹앱을 **그대로 대체**하면서, 관리자 화면(`admin.html` = **쇼핑몰 CRM**)이 쓰는 `list` / `update` 기능을 추가한 전체 코드입니다.
 
+## 0. 현재 운영 정보 (2026-12-16 배포)
+
+| 항목 | 값 |
+|---|---|
+| 구글 시트 | https://docs.google.com/spreadsheets/d/1veoRv-dyNxBousSY1V66DdOBs1ZHw-ifrqfluxM6UmI/edit (`메카폰 쇼핑몰 CRM (phonely.co.kr)`, 탭: `주문` · `1:1문의`) |
+| Apps Script | 프로젝트 `쇼핑몰 CRM (phonely.co.kr)` — https://script.google.com/home/projects/1Yv21MuQT2ue0MXCiUpWcYqxiFXhzfCyzI3x3dtCpzpcLpruWdhFsPYO9/edit |
+| 웹 앱 `/exec` | `https://script.google.com/macros/s/AKfycbzp90A5nDCHuDx7e4VIue1sNSBeSS9VgqVlr5UkUxkjpzA-mBoK2WwaWEKAwPospgRU7A/exec` |
+| 관리자 화면 | https://phonely.co.kr/admin.html |
+| 소유 계정 | `leemho8686@gmail.com` (Leemho 님) |
+| 관리자 키 | 금고의 `CRM_ADMIN_KEY` (스크립트 속성 `ADMIN_KEY` 와 동일 값 — 여기에는 적지 않음) |
+
+> 코드를 고친 뒤에는 **저장 → 배포 관리 → 편집 → 새 버전 → 배포**를 해야 `/exec` 에 반영됩니다.
+
 ```
-apps-script/Code.gs     ← 웹앱에 붙여넣는 본 코드 (기존 접수·조회 100% 호환 + CRM 기능)
-apps-script/Tests.gs    ← 배포 후 편집기에서 실행해 보는 자체 점검 (읽기 전용)
+apps-script/Code.gs     ← 웹앱에 붙여넣는 본 코드 (기존 접수·조회 100% 호환 + CRM + 1:1문의)
+apps-script/Tests.gs    ← 배포 후 편집기에서 실행해 보는 자체 점검 (읽기 전용 위주)
 apps-script/README.md   ← 이 문서
 admin.html              ← 쇼핑몰 CRM 관리자 화면 (저장소 루트, /admin.html)
 ```
