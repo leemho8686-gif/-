@@ -631,6 +631,8 @@ function crmInit() {
   }
   if (!ss) ss = SpreadsheetApp.create('메카폰 쇼핑몰 CRM (phonely.co.kr)');
   ps.setProperty(PS, ss.getId());
+  /* 시트 시간대를 한국 시간으로 고정 — 접수시각 문자열이 날짜로 해석될 때 +9시간 어긋나는 것을 막는다 */
+  try { ss.setSpreadsheetTimeZone('Asia/Seoul'); } catch (e) {}
 
   /* 주문 시트 */
   var s = ss.getSheetByName(SN);

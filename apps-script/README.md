@@ -13,23 +13,28 @@ admin.html              ← 쇼핑몰 CRM 관리자 화면 (저장소 루트, /a
 
 ## 1. 배포 순서
 
-1. 기존 주문 서버로 쓰던 Apps Script 프로젝트를 연다. (시트·스크립트 모두 Leemho 님 계정 소유)
+1. (처음 만드는 경우) 새 스프레드시트를 만들고 **확장 프로그램 → Apps Script** 로 프로젝트를 연다.
+   이미 배포된 프로젝트를 갱신하는 경우에는 그 프로젝트를 연다.
 2. **편집기 내용을 모두 지우고 `Code.gs` 전체를 붙여넣는다.** → 저장(Ctrl+S)
    - 기존 `Code.gs`가 남아 있으면 함수 이름이 겹칩니다. 반드시 전체 교체하세요.
+   - `Tests.gs` 는 **파일 추가 → 스크립트** 로 `Tests` 라는 이름의 파일을 만들어 붙여넣습니다. (배포에는 영향 없음)
 3. **프로젝트 설정 → 스크립트 속성**에 아래 값을 넣는다.
 
    | 속성 | 값 | 필수 |
    |---|---|---|
-   | `SHEET_ID` | 주문이 쌓이는 구글 시트 ID (비우면 첫 주문 때 새로 만듦) | 권장 |
+   | `SHEET_ID` | 주문·문의가 쌓이는 구글 시트 ID (비우면 첫 주문 때 새로 만듦) | 권장 |
    | `NOTIFY_TO` | 새 주문 알림 메일 주소 (기본 `meccaphone@naver.com`) | 선택 |
    | `ADMIN_KEY` | **쇼핑몰 CRM 관리자 키** — 16자 이상 임의 문자열 (예: `mcph-crm-2026-9f3k2...`) | **필수** |
 
-4. **배포 → 배포 관리 → 편집(연필) → 버전: 새 버전 → 배포.**
+4. **최초 1회 `crmInit` 실행** — 편집기에서 함수를 `crmInit` 으로 고르고 실행하면
+   권한 승인 후 `주문`·`1:1문의` 탭을 만들고 `SHEET_ID` 를 저장하며, **시트 시간대를 Asia/Seoul 로 고정**합니다.
+   (시간대가 UTC 면 접수시각이 +9시간 어긋나 보입니다.)
+5. **배포 → 배포 관리 → 편집(연필) → 버전: 새 버전 → 배포.**
    - 실행: **나**
    - 액세스: **모든 사용자(익명 포함)** — 고객 주문서가 로그인 없이 접수되어야 하므로 그대로 유지합니다.
    - 기존 `/exec` 주소는 배포를 갱신하면 **그대로 유지**됩니다. (새 배포를 만들면 주소가 바뀝니다.)
-5. 편집기에서 `crmSelfCheck` 를 실행해 설정·시트 상태를 확인한다. (아래 6번)
-6. `admin.html` 상단의 `CRM_API_URL` 에 `/exec` 주소를 넣거나, 화면의 **[설정]** 에서 주소와 관리자 키를 입력한다.
+6. 편집기에서 `crmSelfCheck` 를 실행해 설정·시트 상태를 확인한다. (아래 6번)
+7. `admin.html` 상단의 `CRM_API_URL` 에 `/exec` 주소를 넣거나, 화면의 **[설정]** 에서 주소와 관리자 키를 입력한다.
 
 > ⚠️ `Code.gs`만 배포하면 고객용 주문 접수·조회는 지금과 똑같이 동작합니다. `index.html`의 URL을 바꿀 필요가 없습니다(같은 주소를 계속 사용).
 
@@ -58,7 +63,11 @@ admin.html              ← 쇼핑몰 CRM 관리자 화면 (저장소 루트, /a
 | `track` | 고객 주문 조회 | `no`, `phone`(뒤 4자리) | `{ok, order:{no,status,statusAt,at,name(마스킹),tel,model,cap,color,order,plan,planPrice,devicePay,monthly,disc,halbu,receipt,branch,step,cancel}}` |
 | `list` | 쇼핑몰 CRM 목록 | `key`, (선택) `from`,`to`,`tel`,`order`,`status`,`branch`,`q`,`limit`,`offset` | `{ok, v, today, month, total, matched, count, hasMore, summary, orders:[…]}` |
 | `update` | 쇼핑몰 CRM 수정 | `key`, `no`, `status`, `cancelReason`, `openMemo`, `log`, `contactLog`, `by` | `{ok, changed:[…], message, at, order:{…}}` |
-| `ping` | 연결 확인 | – | `{ok, v, svc:"phonely-order", crm:1}` |
+| `qna` | 고객 1:1 문의 접수 | `data` = `{name, phone, text, secret}` JSON 문자열 (또는 낱개 파라미터) | `{ok, id, at}` |
+| `qnaTrack` | 고객 문의 조회 | `id`, `phone`(뒤 4자리) | `{ok, inq:{id, at, status, name(마스킹), text, secret, answer, answerAt}}` |
+| `qnaList` | 쇼핑몰 CRM 문의 목록 | `key`, (선택) `from`,`to`,`status`,`q`,`limit`,`offset` | `{ok, total, matched, count, hasMore, summary, inquiries:[…]}` |
+| `qnaUpdate` | 쇼핑몰 CRM 답변·상태 | `key`, `id`, `status`, `answer`, `memo`, `by` | `{ok, changed:[…], message, at, inq:{…}}` |
+| `ping` | 연결 확인 | – | `{ok, v, svc:"phonely-order", crm:1, qna:1}` |
 
 ### `list` 주문 객체 필드
 `no, at, atRaw, atMs, date, status, statusGroup, statusAt, name, phone, birth, tel, telCode, model, cap, color, order, plan, planPrice, disc, halbu, gp, pp, devicePay, monthly, receipt, branch, internet, ref, memo, cancelReason, openMemo, contactLog, updatedAt, row`
@@ -114,6 +123,24 @@ admin.html              ← 쇼핑몰 CRM 관리자 화면 (저장소 루트, /a
 - 26~29번은 `list`/`update` 가 처음 호출될 때 자동으로 만들고 헤더를 넣습니다. (기존 25컬럼·데이터는 건드리지 않음)
 - 시트에서 **상태(3번)를 직접 바꿔도** 기존과 같이 4번(상태변경) 시각과 행 색이 자동 갱신됩니다(`onEdit`).
 
+### 1:1문의 시트 (`1:1문의`)
+
+주문과 **별도 탭**입니다. 첫 문의가 접수되거나 `crmInit` 을 실행할 때 만들어집니다.
+
+| # | 컬럼 | # | 컬럼 |
+|---|---|---|---|
+| 1 | 접수시각 | 8 | 비밀(비밀/공개) |
+| 2 | 문의번호(`Q`+날짜+”-“+4자리) | 9 | 답변 |
+| 3 | 상태(`답변대기`/`답변중`/`답변완료`) | 10 | 답변시각 |
+| 4 | 상태변경 | 11 | 답변자 |
+| 5 | 이름 | 12 | 내부메모(고객에게 안 보임) |
+| 6 | 연락처 | 13 | 최종수정 |
+| 7 | 문의내용 | | |
+
+- 상태를 **답변완료**로 바꾸면 답변시각·답변자가 기록되고, 답변만 저장해도 자동으로 답변완료가 됩니다.
+- 고객은 사이트 「내 문의」에서 **문의번호 + 연락처 뒤 4자리**로 답변을 확인합니다(`qnaTrack`). 내부메모는 내려주지 않습니다.
+- 사이트의 문의 접수는 `localStorage` 가 아니라 이 시트로 들어갑니다.
+
 ---
 
 ## 6. 자체 점검 (`Tests.gs`)
@@ -143,6 +170,8 @@ admin.html              ← 쇼핑몰 CRM 관리자 화면 (저장소 루트, /a
 
 ## 8. 참고
 
+- **공개 위치 주의**: 이 저장소는 GitHub Pages 로 `phonely.co.kr` 에 게시되므로 `apps-script/Code.gs` 도 `https://phonely.co.kr/apps-script/Code.gs` 로 누구나 읽을 수 있습니다. 비밀값(관리자 키)은 코드가 아니라 **스크립트 속성**에만 있으니 코드가 보여도 키는 새지 않습니다. 관리자 키를 코드에 직접 넣는 방식(`var ADMIN_KEY = ''`)은 쓰지 마세요.
+- **시트 시간대**: 시트 시간대가 UTC 면 `접수시각` 이 9시간 어긋나 보입니다. `crmInit` 이 `Asia/Seoul` 로 맞춰 주고, 시트에서 직접 바꾸려면 파일 → 설정 → 시간대에서 `(GMT+09:00) 서울` 을 고르세요.
 - `admin.html` 은 서버 URL이 비어 있으면 **목업(예시) 데이터**로 동작합니다. 배포 전 화면 확인·시연용입니다.
 - CSV 내려받기는 현재 화면에 걸러진 목록을 그대로 저장합니다(엑셀 호환 BOM 포함).
 - 주문 접수 시 `CacheService` 로 같은 연락처·같은 모델의 중복 접수(3분)와 10분 내 6회 초과를 막는 기존 로직을 그대로 유지했습니다.

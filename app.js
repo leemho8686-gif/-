@@ -206,7 +206,7 @@ function pushOrderIndex(no){
 }
 
 /* ---------- 주문 서버 (phonely 주문접수 API) ---------- */
-var API_EXEC = 'https://script.google.com/macros/s/AKfycbyqMoNA1qWlQU4ggUVhIBZO3gG0kedYgVsyjasRkvgYRbAnkpNLfhq71WUGTgHlm29_/exec';
+var API_EXEC = 'https://script.google.com/macros/s/AKfycbzp90A5nDCHuDx7e4VIue1sNSBeSS9VgqVlr5UkUxkjpzA-mBoK2WwaWEKAwPospgRU7A/exec';
 var IS_APP_VIEW = !(location.protocol==='https:' || location.protocol==='http:');
 var apiSeq = 0;
 function phoneDigits(s){ return String(s||'').replace(/[^0-9]/g,''); }
