@@ -140,7 +140,7 @@ function defOpt(d){
 }
 
 /* ---------- state ---------- */
-var S = { view:'home', tel:'ALL', order:'ALL', q:'', brRegion:'전체', faqCat:'전체',
+var S = { view:'home', tel:'ALL', order:'ALL', q:'', faqCat:'전체',
           devId:null, opt:null, lastOrder:null, dpAck:{} };
 var navStack = ['home'];
 
@@ -308,30 +308,6 @@ function renderFaq(){
   var items = C.faq.filter(function(f){ return S.faqCat==='전체' || f.c===S.faqCat; });
   $('#faqList').innerHTML = faqHTML(items, false);
   $('#faqHome').innerHTML = faqHTML(C.faq.slice(0,4), true);
-}
-
-/* ---------- branches ---------- */
-function renderBranches(){
-  var regions = ['전체'].concat(C.branches.reduce(function(acc,b){
-    if (acc.indexOf(b.region)<0) acc.push(b.region); return acc;
-  },[]));
-  $('#brChips').innerHTML = regions.map(function(r){
-    var n = r==='전체' ? C.branches.length : C.branches.filter(function(b){ return b.region===r; }).length;
-    return '<button class="f-chip'+(S.brRegion===r?' on':'')+'" data-act="br-region" data-r="'+r+'">'+r+' '+n+'</button>';
-  }).join('');
-  var list = C.branches.filter(function(b){ return S.brRegion==='전체' || b.region===S.brRegion; });
-  $('#brGrid').innerHTML = list.map(function(b){
-    var addr = b.addr.split('|');
-    return '<article class="br">'
-      + '<span class="rg">'+esc(b.region)+'</span>'
-      + '<h4>'+esc(b.name)+'</h4>'
-      + '<p class="ad2">'+esc(addr[0].trim())+'</p>'
-      + (addr[1] ? '<p>'+esc(addr[1].trim())+'</p>' : '')
-      + '<div class="br-links">'
-      +   '<a href="tel:'+b.tel.replace(/-/g,'')+'"><svg><use href="#i-phone"/></svg> 전화</a>'
-      +   '<a class="map" href="'+b.map+'" target="_blank" rel="noopener"><svg><use href="#i-pin"/></svg> 네이버 지도</a>'
-      + '</div></article>';
-  }).join('');
 }
 
 /* ---------- detail ---------- */
@@ -628,19 +604,13 @@ function renderCheckout(){
   +   (d.kids ? '<p class="ot-kids">010 신규가입 + 청소년요금제 + 공통지원금 개통 + 당월 내 결합 완료 시 최대 +32만 원 추가 할인(청소년결합 +12만·키즈폰활성화 +20만)이 적용됩니다.</p>' : '')
   + '</div>'
   + '<div class="panel" style="margin-top:12px">'
-  +   '<div class="sec-head" style="margin-bottom:10px"><div><h2 style="font-size:15px">수령 방법 선택</h2><p>지역과 일정에 맞는 방법을 골라 주세요.</p></div></div>'
+  +   '<div class="sec-head" style="margin-bottom:10px"><div><h2 style="font-size:15px">수령 방법 선택</h2><p>전국 어디든 비대면으로 개통하고 택배로 받으실 수 있습니다.</p></div></div>'
   +   '<div class="radio-cards" id="rcList">'
   +     '<label class="rc on" data-r="택배"><input type="radio" name="receipt" value="택배" checked><span class="mk"></span>'
-  +       '<span><span class="t">미방문 택배 수령</span><span class="d">개통 후 영업일 기준 1~2일 내 발송 (전국)</span></span></label>'
+  +       '<span><span class="t">택배 수령</span><span class="d">개통 후 영업일 기준 1~2일 내 발송 (전국)</span></span></label>'
   +     '<label class="rc" data-r="퀵"><input type="radio" name="receipt" value="퀵"><span class="mk"></span>'
-  +       '<span><span class="t">미방문 퀵 수령</span><span class="d">서울 지역만 가능 · 퀵비 본인 부담</span></span></label>'
-  +     '<label class="rc" data-r="지점"><input type="radio" name="receipt" value="지점"><span class="mk"></span>'
-  +       '<span><span class="t">지점에서 상담 가능</span><span class="d">전국 15개 지점 중 선택 · 방문 상담</span></span></label>'
+  +       '<span><span class="t">퀵 수령</span><span class="d">서울 지역만 가능 · 퀵비 본인 부담</span></span></label>'
   +   '</div>'
-  +   '<div class="field hide" id="branchField" style="margin:12px 0 0"><label for="coBranch">상담 지점 선택</label>'
-  +     '<select class="select" id="coBranch"><option value="">지점을 선택해 주세요</option>'
-  +     C.branches.map(function(b){ return '<option value="'+esc(b.name)+'">'+esc(b.name)+' ('+esc(b.region)+')</option>'; }).join('')
-  +     '</select><span class="err" id="coBranchErr">상담받으실 지점을 선택해 주세요.</span></div>'
   + '</div>'
   + '<div class="panel" style="margin-top:12px">'
   +   '<label class="check" id="internetWrap" style="padding:2px 0"><input type="checkbox" id="coInternet"><span class="mk"><svg><use href="#i-check"/></svg></span>'
@@ -673,7 +643,6 @@ function bindCheckout(){
       $$('#rcList .rc').forEach(function(x){ x.classList.remove('on'); });
       l.classList.add('on');
       l.querySelector('input').checked = true;
-      $('#branchField').classList.toggle('hide', l.dataset.r!=='지점');
     });
   });
   var iw = $('#internetWrap'), ic = $('#coInternet');
@@ -711,7 +680,7 @@ function submitOrder(e){
   var phone = digits($('#coPhone').value);
   var birth = $('#coBirth').value.trim();
   var receipt = ($$('input[name=receipt]').filter(function(i){ return i.checked; })[0]||{}).value || '택배';
-  var branch = $('#coBranch') ? $('#coBranch').value : '';
+  var branch = '';
   var a1 = $('#coAgree1').checked, a2 = $('#coAgree2').checked, a3 = $('#coAgree3').checked;
   var bad = false;
   function mark(id, errId, cond){
@@ -721,7 +690,6 @@ function submitOrder(e){
   mark('#coName','#coNameErr', name.length>=2);
   mark('#coPhone','#coPhoneErr', /^01[016789]\d{7,8}$/.test(phone));
   mark('#coBirth','#coBirthErr', /^[0-9]{6}$/.test(birth));
-  if (receipt==='지점') mark('#coBranch','#coBranchErr', !!branch);
   if (!(a1&&a2&&a3)){ bad = true; $('#coAgreeErr').classList.add('show'); } else { $('#coAgreeErr').classList.remove('show'); }
   if (bad){
     var firstBad = $('.input.bad') || $('#agreePanel');
@@ -777,7 +745,7 @@ function renderDone(r){
   +     '<div><span>가입 조건</span><b>'+TEL_LABEL[r.tel]+' · '+ORDER_LABEL[r.order]+' · '+(r.disc==='public'?'공통지원금':'선택약정 25%')+'</b></div>'
   +     '<div><span>요금제</span><b>'+esc(r.plan)+' '+num(r.planPrice)+'원</b></div>'
   +     '<div><span>할부원금</span><b>'+num(r.devicePay)+'원</b></div>'
-  +     '<div><span>수령 방법</span><b>'+esc(r.receipt==='지점' ? '지점 상담 · '+r.branch : r.receipt+' 수령')+'</b></div>'
+  +     '<div><span>수령 방법</span><b>'+esc((r.receipt||'택배')+' 수령')+'</b></div>'
   +   '</div>'
   + '</div>'
   + '<div style="display:grid;gap:8px;margin-top:14px">'
@@ -834,6 +802,8 @@ function renderTrack(r){
   var st = r.status || '접수 완료';
   var step = (r.step==null ? 0 : r.step);
   var isBranch = String(r.receipt||'').indexOf('지점')===0;
+  var rc = String(r.receipt||'택배');
+  var rcDesc = isBranch ? esc(r.branch||'') : (rc.indexOf('퀵')===0 ? '서울 지역 · 퀵비 본인 부담' : '개통 후 영업일 1~2일 내 발송');
   function cls(i){ if (r.cancel) return ''; return i < step ? 'done' : (i === step ? 'now' : ''); }
   var openText = '명의자 본인인증 후 개통 · ' + (r.order==='기기변경' ? '기기변경은 평일 접수 시 당일' : '번호이동은 통신사 사정에 따라 최대 10일');
   host.innerHTML = '<div class="panel">'
@@ -847,7 +817,7 @@ function renderTrack(r){
     +   '<div class="tk '+cls(0)+'"><div class="l"></div><div><div class="t">주문 접수</div><div class="d">'+esc(r.at)+' · '+esc(r.model)+' '+esc(r.cap)+'</div></div></div>'
     +   '<div class="tk '+cls(1)+'"><div class="l"></div><div><div class="t">상담'+((step>=1||r.cancel)?' 완료':' 대기')+'</div><div class="d">'+(step>=1 ? '담당자가 주문을 확인했습니다.' : '담당자 확인 후 1566-6656로 연락드립니다.')+'</div></div></div>'
     +   '<div class="tk '+cls(2)+'"><div class="l"></div><div><div class="t">개통 진행</div><div class="d">'+openText+'</div></div></div>'
-    +   '<div class="tk '+cls(3)+'"><div class="l"></div><div><div class="t">'+(isBranch?'지점 상담':'발송')+'</div><div class="d">'+(isBranch ? esc(r.receipt)+(r.branch?' · '+esc(r.branch):'') : '개통 후 영업일 1~2일 내 발송')+'</div></div></div>'
+    +   '<div class="tk '+cls(3)+'"><div class="l"></div><div><div class="t">'+esc(rc)+' 수령</div><div class="d">'+rcDesc+'</div></div></div>'
     + '</div>'
     + '<div class="ok-rows" style="margin-top:14px">'
     +   '<div><span>주문 상품</span><b>'+esc(r.model)+' '+esc(r.cap)+(r.color?' · '+esc(r.color):'')+'</b></div>'
@@ -932,7 +902,6 @@ document.addEventListener('click', function(e){
   if (act==='back'){ back(); return; }
   if (act==='faq'){ t.parentNode.classList.toggle('open'); return; }
   if (act==='faq-cat'){ S.faqCat = t.dataset.c; renderFaq(); return; }
-  if (act==='br-region'){ S.brRegion = t.dataset.r; renderBranches(); return; }
   if (act==='track-now'){ go('orders'); trackOrder(S.lastOrder?S.lastOrder.no:''); return; }
   if (act==='track-order'){ var _no = t.dataset.no; $('#trackNo').value = _no; var _rec = lsGet('mp.order.'+_no, null); if (_rec && $('#trackPhone') && !$('#trackPhone').value) $('#trackPhone').value = phoneDigits(_rec.phone).slice(-4); trackOrder(_no); return; }
   if (t.dataset.go){ go(t.dataset.go); return; }
@@ -1002,7 +971,6 @@ function init(){
   renderGrid();
   renderDeals();
   renderFaq();
-  renderBranches();
   renderOrders();
   renderMyQna();
   show();
