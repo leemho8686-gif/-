@@ -171,6 +171,7 @@ function go(view, push){
   S.view = view;
   if (push!==false){ navStack.push(view); try{ history.pushState({n:navStack.length}, '', '#'+view); }catch(e){} }
   show();
+  if (view==='qna') renderMyQna();
   window.scrollTo(0,0);
 }
 window.addEventListener('popstate', function(){
