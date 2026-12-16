@@ -244,6 +244,7 @@ function cardHTML(d, idx){
     +   '<span class="card-tag car" style="background:'+CAR_COLOR[d.tel]+'">'+TEL_LABEL[d.tel]+'</span>'
     +   (q.oos ? '<span class="card-oos">재고 없음</span>' : '')
     +   (d.dp ? '<span class="card-dp">DP모델</span>' : '')
+   +   (d.mnpOnly ? '<span class="card-dp">번호이동 전용</span>' : '')
     +   (hot ? '<span class="card-rate">'+q.rate+'%</span>' : '')
     + '</div>'
     + '<div class="card-name">'+esc(d.name)+'</div>'
@@ -283,7 +284,7 @@ function renderGrid(){
   $('#listTitle').textContent = S.tel==='ALL' ? '이달의 특가폰' : telTxt+' 특가';
   $('#listSub').textContent = (S.order==='ALL' ? '가입유형별 최저 조건' : ORDER_LABEL[S.order]+' 조건')
     + ' 기준, 할부원금이 낮은 순으로 보여드립니다.';
-  $('#listNote').textContent = '표시 금액은 출고가 – 공통지원금 – 메카폰직영점할인 = 할부원금(단말기 실구매가)이며, 24개월 할부 시 연 5.9% 할부수수료가 적용됩니다. 기준 요금제는 개통일 포함 6개월 유지 조건입니다. 가격은 SKT 12월 10일 4차 단가표(마진 10만 원) · LG U+ 12월 14일 단가표(마진 15만 원) · KT 기존 정책 기준, 출고가·공통지원금은 제로노트 조회값, 재고는 통신사 재고표 기준이며, 재고가 없는 용량·색상은 "재고없음"으로 표시됩니다.';
+  $('#listNote').textContent = '표시 금액은 출고가 – 공통지원금 – 메카폰직영점할인 = 할부원금(단말기 실구매가)이며, 24개월 할부 시 연 5.9% 할부수수료가 적용됩니다. 기준 요금제는 개통일 포함 6개월 유지 조건입니다. 가격은 SKT 12월 15일 5차 단가표(마진 10만 원) · LG U+ 12월 11일 단가표 · KT 기존 정책 기준, 출고가·공통지원금은 제로노트 조회값, 재고는 통신사 재고표 기준이며, 재고가 없는 용량·색상은 "재고없음"으로 표시됩니다.';
 }
 function renderDeals(){
   var list = DEVS.map(function(d){ var o=defOpt(d); return {d:d, q:quote(d,o)}; })
@@ -351,6 +352,7 @@ function renderDetail(){
    + '<div class="gallery">'
    +   '<div class="badge-tl"><span class="pill red">'+TEL_LABEL[d.tel]+'</span>'
    +     (d.dp ? '<span class="pill dpp">DP모델</span>' : '')
+   +     (d.mnpOnly ? '<span class="pill red">번호이동 전용</span>' : '')
    +     (o.disc==='public' ? '<span class="pill gold">공통지원금</span>' : '<span class="pill gold">선택약정 25%</span>')+'</div>'
    +   '<div class="gimg" id="dImg" role="img" aria-label="'+esc(d.name)+'"></div>'
    + '</div>'
@@ -376,7 +378,7 @@ function renderDetail(){
    + '<div class="opt"><div class="opt-head"><span class="lb">할부</span></div>'
    +   '<div class="chips" id="halbuChips"></div></div>'
    + '<div id="rcBox"></div>'
-   + '<div class="oos-box hide" id="oosBox"><b>재고 없음</b><span>선택하신 용량·색상·가입유형은 현재 재고가 없습니다. 다른 용량·색상·가입유형을 선택하시거나 1566-6656로 입고 문의해 주세요.</span></div>'
+   + '<div class="oos-box hide" id="oosBox"><b>재고 없음</b><span>선택하신 용량·색상·가입유형은 현재 재고가 없습니다. 다른 용량·색상·가입유형을 선택하시거나 010-9977-0049로 입고 문의해 주세요.</span></div>'
    + '<div class="plan-guide" aria-label="요금제 유지 및 변경 안내">'
    +   '<div class="pg-head"><b>공통지원금 요금제 유지 · 변경 안내</b><span class="pg-badge">180일(6개월) 유지</span></div>'
    +   '<ul class="pg-list">'
@@ -389,12 +391,13 @@ function renderDetail(){
    +     '<div class="pg-tel'+(d.tel==='KT'?' on':'')+'"><b>KT</b>월 47,000원 이상<br>(심플코스 기준)</div>'
    +     '<div class="pg-tel'+(d.tel==='LGU+'?' on':'')+'"><b>LG U+</b>월 47,000원 이상<br>5G·LTE 요금제</div>'
    +   '</div>'
-   +   '<p class="pg-foot">※ 선택약정(25% 요금할인) 개통은 보통 M+3개월(93~125일) 이후 변경 가능합니다. 통신사 정책 및 일부 특수 요금제에 따라 달라질 수 있으니 정확한 기준은 1566-6656 또는 통신사 고객센터에서 확인해 주세요.</p>'
+   +   '<p class="pg-foot">※ 선택약정(25% 요금할인) 개통은 보통 M+3개월(93~125일) 이후 변경 가능합니다. 통신사 정책 및 일부 특수 요금제에 따라 달라질 수 있으니 정확한 기준은 010-9977-0049 또는 통신사 고객센터에서 확인해 주세요.</p>'
    + '</div>'
    + (d.dp ? '<div class="dp-note"><b>⚠️ DP(전시)모델 안내</b><p>휴대폰 시연 모델로 사용되었던 단말기이나, 실개통은 안 된 <b>미개통 모델</b>입니다. 주문하시기 전에 꼭 실물 사진을 보시고 주문하셔야 합니다. <b>개통 전 반품은 가능하나, 개통 후 취소는 절대 불가</b>하오니 주의하시기 바랍니다.</p></div>' : '')
-   + '<div class="notice" style="margin-top:12px"><span><b>개통 안내</b> — <b>기기변경</b>은 평일 접수 기준 <b>당일 개통</b>이 진행됩니다. <b>번호이동</b>은 통신사 전산·물량 상황에 따라 개통이 다소 지연될 수 있으며 <b>최대 10일가량</b> 소요될 수 있습니다. 주문 후 담당 상담사가 1566-6656로 연락드려 조건을 확인합니다.</span></div>'
-   + (d.kids ? '<div class="kids-box"><div class="kb-head"><b>U+키즈폰 결합 조건부 추가 할인</b><span class="kb-badge">최대 +32만 원</span></div>'
-   +   '<p>010 신규가입 + 청소년요금제(28군 주니어) + 공통지원금 개통 + <b>당월 내 결합 완료</b> 조건을 모두 충족하면 <b>청소년결합 +12만 원</b>, <b>키즈폰활성화 +20만 원</b>이 더해져 최대 <b>+32만 원</b> 추가 할인이 적용됩니다.</p>'
+   + (d.mnpOnly ? '<div class="dp-note"><b>ℹ️ 번호이동(MNP) 전용 단말 안내</b><p>이 모델은 통신사 재고표에 <b>(MNP전용단말)</b>로 표기된 물량입니다. <b>번호이동</b>으로만 개통할 수 있고 <b>기기변경·신규가입으로는 개통되지 않습니다.</b> 다른 가입유형으로 구매하실 경우 담당 상담사(010-9977-0049)에게 재고를 확인해 주세요.</p></div>' : '')
+   + '<div class="notice" style="margin-top:12px"><span><b>개통 안내</b> — <b>기기변경</b>은 평일 접수 기준 <b>당일 개통</b>이 진행됩니다. <b>번호이동</b>은 통신사 전산·물량 상황에 따라 개통이 다소 지연될 수 있으며 <b>최대 10일가량</b> 소요될 수 있습니다. 주문 후 담당 상담사가 010-9977-0049로 연락드려 조건을 확인합니다.</span></div>'
+   + (d.kids ? '<div class="kids-box"><div class="kb-head"><b>U+키즈폰 결합 조건부 추가 할인</b><span class="kb-badge">최대 +26만 원</span></div>'
+   +   '<p>010 신규가입 + 청소년요금제(28군 주니어) + 공통지원금 개통 + <b>당월 내 결합 완료</b> 조건을 모두 충족하면 <b>청소년결합 +12만 원</b>, <b>키즈폰활성화 +14만 원</b>이 더해져 최대 <b>+26만 원</b> 추가 할인이 적용됩니다.</p>'
    +   '<p class="kb-foot">결합하지 않거나 MNP·기기변경으로 개통하는 경우에는 기본 지원금만 적용됩니다. (지원금 조건 D+180일 유지)</p>'
    +   '<p class="kb-foot" id="kidsRoom"></p></div>' : '')
    + '</div>'
@@ -446,7 +449,7 @@ function paintDetail(){
     var pp = ci ? ci[1][k] : 0;
     var bad = (typeof pp !== 'number');
     return '<button class="chip'+(o.order===k?' on':'')+(bad?' dim':'')+'" data-act="set-order" data-o="'+k+'">'+ORDER_LABEL[k]
-      + (bad ? '<span class="chip-qty oos">재고없음</span>' : '') + '</button>';
+      + (bad ? '<span class="chip-qty oos">'+(d.mnpOnly?'번호이동 전용':'재고없음')+'</span>' : '') + '</button>';
   }).join('');
   $('#discChips').innerHTML = [['public','공통지원금'],['selective','선택약정 25%']].map(function(x){
     return '<button class="chip'+(o.disc===x[0]?' on':'')+'" data-act="set-disc" data-d="'+x[0]+'">'+x[1]+'</button>';
@@ -602,7 +605,7 @@ function renderCheckout(){
   +     '<li><b>기기변경</b> — 평일 접수 기준 <b>당일 개통</b>이 진행됩니다.</li>'
   +     '<li><b>번호이동</b> — 통신사 전산·물량 상황에 따라 개통이 다소 지연될 수 있으며 <b>최대 10일가량</b> 소요될 수 있습니다.</li>'
   +   '</ul>'
-  +   (d.kids ? '<p class="ot-kids">010 신규가입 + 청소년요금제 + 공통지원금 개통 + 당월 내 결합 완료 시 최대 +32만 원 추가 할인(청소년결합 +12만·키즈폰활성화 +20만)이 적용됩니다.</p>' : '')
+  +   (d.kids ? '<p class="ot-kids">010 신규가입 + 청소년요금제 + 공통지원금 개통 + 당월 내 결합 완료 시 최대 +26만 원 추가 할인(청소년결합 +12만·키즈폰활성화 +14만)이 적용됩니다.</p>' : '')
   + '</div>'
   + '<div class="panel" style="margin-top:12px">'
   +   '<div class="sec-head" style="margin-bottom:10px"><div><h2 style="font-size:15px">수령 방법 선택</h2><p>전국 어디든 비대면으로 개통하고 택배로 받으실 수 있습니다.</p></div></div>'
@@ -739,7 +742,7 @@ function renderDone(r){
   + '<div class="panel done-card">'
   +   '<div class="done-mark"><svg><use href="#i-check"/></svg></div>'
   +   '<h2>주문이 접수되었습니다</h2>'
-  +   '<p>메카폰 고객센터가 확인 후 <b>1566-6656</b>로 연락드립니다.<br>상담 시간 평일·토요일 10:00~19:00 (일·공휴일 휴무)</p>'
+  +   '<p>메카폰 고객센터가 확인 후 <b>010-9977-0049</b>로 연락드립니다.<br>상담 시간 평일·토요일 10:00~19:00 (일·공휴일 휴무)</p>'
   +   '<div class="order-no"><span>주문번호</span><b>'+esc(r.no)+'</b></div>'
   +   '<div class="ok-rows">'
   +     '<div><span>주문 상품</span><b>'+esc(r.model)+' · '+esc(r.cap)+'</b></div>'
@@ -751,7 +754,7 @@ function renderDone(r){
   + '</div>'
   + '<div style="display:grid;gap:8px;margin-top:14px">'
   +   '<button class="btn btn-red btn-block" data-act="track-now">주문/배송조회에서 확인</button>'
-  +   '<a class="btn btn-line btn-block" href="tel:15666656"><svg style="width:16px;height:16px"><use href="#i-phone"/></svg> 1566-6656 전화 상담</a>'
+  +   '<a class="btn btn-line btn-block" href="tel:01099770049"><svg style="width:16px;height:16px"><use href="#i-phone"/></svg> 010-9977-0049 전화 상담</a>'
   +   '<button class="btn btn-line btn-block" data-go="home">홈으로</button>'
   + '</div>'
   + '<div class="notice" style="margin-top:16px"><span><b>안내</b> — 접수된 주문은 담당자 확인 후 순차적으로 연락드립니다. 주문번호와 연락처 뒤 4자리로 <b>주문/배송조회</b>에서 어느 기기에서나 진행 상황을 확인하실 수 있습니다.</span></div>';
@@ -813,10 +816,10 @@ function renderTrack(r){
     +   '<span class="st" style="font-size:11px;font-weight:800;color:var(--brand-deep);background:var(--brand-soft);border-radius:999px;padding:3px 8px">'+esc(st)+'</span>'
     +   '<span class="tiny" style="margin-left:auto">'+esc(r.at)+'</span>'
     + '</div>'
-    + (r.cancel ? '<div class="notice" style="margin-top:12px"><span><b>취소된 주문</b> — 진행에 대해 궁금하시면 1566-6656으로 연락 주세요.</span></div>' : '')
+    + (r.cancel ? '<div class="notice" style="margin-top:12px"><span><b>취소된 주문</b> — 진행에 대해 궁금하시면 010-9977-0049으로 연락 주세요.</span></div>' : '')
     + '<div class="track">'
     +   '<div class="tk '+cls(0)+'"><div class="l"></div><div><div class="t">주문 접수</div><div class="d">'+esc(r.at)+' · '+esc(r.model)+' '+esc(r.cap)+'</div></div></div>'
-    +   '<div class="tk '+cls(1)+'"><div class="l"></div><div><div class="t">상담'+((step>=1||r.cancel)?' 완료':' 대기')+'</div><div class="d">'+(step>=1 ? '담당자가 주문을 확인했습니다.' : '담당자 확인 후 1566-6656로 연락드립니다.')+'</div></div></div>'
+    +   '<div class="tk '+cls(1)+'"><div class="l"></div><div><div class="t">상담'+((step>=1||r.cancel)?' 완료':' 대기')+'</div><div class="d">'+(step>=1 ? '담당자가 주문을 확인했습니다.' : '담당자 확인 후 010-9977-0049로 연락드립니다.')+'</div></div></div>'
     +   '<div class="tk '+cls(2)+'"><div class="l"></div><div><div class="t">개통 진행</div><div class="d">'+openText+'</div></div></div>'
     +   '<div class="tk '+cls(3)+'"><div class="l"></div><div><div class="t">'+esc(rc)+' 수령</div><div class="d">'+rcDesc+'</div></div></div>'
     + '</div>'
@@ -827,7 +830,7 @@ function renderTrack(r){
     +   '<div><span>할부원금</span><b>'+num(r.devicePay)+'원</b></div>'
     +   '<div><span>수령 방법</span><b>'+esc(r.receipt)+'</b></div>'
     + '</div>'
-    + '<p class="tiny" style="margin:12px 0 0">진행 상황은 실시간으로 갱신됩니다. 자세한 상담은 1566-6656으로 연락 주세요.</p>'
+    + '<p class="tiny" style="margin:12px 0 0">진행 상황은 실시간으로 갱신됩니다. 자세한 상담은 010-9977-0049으로 연락 주세요.</p>'
     + '</div>';
 }
 
@@ -891,7 +894,7 @@ function submitQna(e){
   apiCall('qna', {data: JSON.stringify({name:name, phone:phone, text:text, secret:secret})}, function(res){
     if (btn){ btn.disabled = false; btn.textContent = label || '문의 접수'; }
     if (!res || !res.ok){
-      toast((res && res.error) || '문의를 접수하지 못했습니다. 잠시 후 다시 시도하거나 1566-6656으로 연락 주세요.');
+      toast((res && res.error) || '문의를 접수하지 못했습니다. 잠시 후 다시 시도하거나 010-9977-0049으로 연락 주세요.');
       return;
     }
     var now = new Date();

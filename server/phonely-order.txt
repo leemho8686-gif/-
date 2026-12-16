@@ -59,7 +59,7 @@ function crt_(p){
   var cs=CacheService.getScriptCache(),dk='d:'+ph+':'+hs_(md+od),dup=cs.get(dk);
   if(dup)return{ok:true,no:dup,at:cs.get('a:'+dup)||'',dup:true};
   var rk='r:'+ph;
-  if(Number(cs.get(rk)||0)>=6)return{ok:false,error:'잠시 후 다시 시도하시거나 1566-6656으로 연락 주세요'};
+  if(Number(cs.get(rk)||0)>=6)return{ok:false,error:'잠시 후 다시 시도하시거나 010-9977-0049으로 연락 주세요'};
   cs.put(rk,String(Number(cs.get(rk)||0)+1),600);
   var s=sh_(),nw=new Date(),ts=Utilities.formatDate(nw,'Asia/Seoul','yyyy-MM-dd HH:mm:ss'),no=mk_(s,nw),rc=cl_(d.receipt,20)||'택배',br=cl_(d.branch,40);
   s.appendRow([ts,no,'접수 완료','',nm,ph,bd,tl,md,cl_(d.cap,12),cl_(d.color,30),ol_(od),cl_(d.plan,60),nm_(d.planPrice),dl_(d.disc),hl_(d.halbu),nm_(d.gp),nm_(d.pp),nm_(d.devicePay),nm_(d.monthly),rc=='지점'?'지점 상담'+(br?' · '+br:''):rc+' 수령',br,d.internet?'신청':'',cl_(d.ref,100),cl_(d.devId,20)+'/'+cl_(d.modelId,40)]);

@@ -285,7 +285,7 @@ function crt_(p) {
   if (dup) return {ok: true, no: dup, at: cs.get('a:' + dup) || '', dup: true};
 
   var rk = 'r:' + ph;
-  if (Number(cs.get(rk) || 0) >= 6) return {ok: false, error: '잠시 후 다시 시도하시거나 1566-6656으로 연락 주세요'};
+  if (Number(cs.get(rk) || 0) >= 6) return {ok: false, error: '잠시 후 다시 시도하시거나 010-9977-0049으로 연락 주세요'};
   cs.put(rk, String(Number(cs.get(rk) || 0) + 1), 600);
 
   var s = sh_(), nw = new Date(), ts = Utilities.formatDate(nw, 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss'),
@@ -677,7 +677,7 @@ function crmInit() {
   if (tx.length < 5) return {ok: false, error: '문의 내용을 5자 이상 적어 주세요'};
 
   var cs = CacheService.getScriptCache(), rk = 'q:' + ph;
-  if (Number(cs.get(rk) || 0) >= 5) return {ok: false, error: '잠시 후 다시 시도하시거나 1566-6656으로 연락 주세요'};
+  if (Number(cs.get(rk) || 0) >= 5) return {ok: false, error: '잠시 후 다시 시도하시거나 010-9977-0049으로 연락 주세요'};
   cs.put(rk, String(Number(cs.get(rk) || 0) + 1), 600);
 
   var s = qsh_(true);
