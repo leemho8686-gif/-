@@ -481,6 +481,14 @@ body.subpage footer.ft{display:none}
 .plan-desc{margin:7px 2px 0;font-size:11.5px;line-height:1.5;color:var(--muted);font-weight:600;word-break:keep-all}
 .plan-row .pdesc{grid-column:1/-1;font-size:11px;line-height:1.45;color:var(--muted);font-weight:600;margin-top:2px}
 .plan-row{row-gap:2px}
+/* 요금제 구분: 일반 / 5G 청소년·키즈 */
+.plan-sec{display:flex;align-items:center;gap:6px;margin:12px 4px 4px;font-size:11px;font-weight:800;color:var(--muted);letter-spacing:.01em}
+.plan-sec:first-child{margin-top:4px}
+.plan-sec .bar{width:3px;height:12px;border-radius:2px;background:var(--line-strong)}
+.plan-sec.youth{color:var(--gold-deep)}
+.plan-sec.youth .bar{background:var(--gold-deep)}
+.plan-tag{display:inline-flex;align-items:center;flex:0 0 auto;background:#fdf6e7;color:var(--gold-deep);border:1px solid var(--gold);font-size:10px;font-weight:800;line-height:1;padding:3px 6px;border-radius:999px;letter-spacing:-.01em}
+.plan-rec.youth{background:var(--gold-deep);color:#fff}
 .open-time{display:flex;gap:6px;flex-wrap:wrap;margin:8px 2px 0}
 .ot-i{font-size:11px;font-weight:700;color:var(--muted);background:#f3f4f6;border-radius:999px;padding:4px 9px}
 .ot-i.on{background:#fef2f2;color:#b91c1c}

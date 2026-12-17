@@ -50,9 +50,30 @@ function capInfo(d, capIdx, tier){
   if (!t || !t[4]) return null;
   return t[4][capIdx] || t[4][0] || null;
 }
+/* 요금제 구분 키 — 요금제 5번째 값이 'YOUTH'면 청소년·키즈 요금제(단가표 '데이터플랜(청소년·키즈)' 열) */
+function planGroup(p){ return (p && p[4]) ? String(p[4]) : 'GEN'; }
+function isYouthPlan(p){ return planGroup(p)==='YOUTH'; }
+function youthTierOf(d){
+  for (var i=0;i<d.tiers.length;i++){
+    var t = d.tiers[i];
+    if (t && typeof t[0]==='string' && t[0]==='YOUTH') return t;
+  }
+  return null;
+}
+/* 티어 선택: 청소년 요금제는 청소년 전용 티어, 그 외는 기존 가격대 티어 */
+function planTier(d, p){
+  if (p && isYouthPlan(p)){ var y = youthTierOf(d); if (y) return y; }
+  return tierOf(d, p ? p[2] : REC_PRICE[d.tel]);
+}
+/* 공통지원금: 청소년 티어는 요금제 코드별 값(제로노트 공시지원금) 우선 */
+function tierGp(t, p, order){
+  if (!t) return 0;
+  if (t[5] && p && t[5][p[0]] != null) return gpo(t[5][p[0]], order);
+  return gpo(t[1], order);
+}
 function curTier(d, o){
   var p = planOf(d, o.planIdx) || plans(d.tel)[0];
-  return tierOf(d, p ? p[2] : REC_PRICE[d.tel]);
+  return planTier(d, p);
 }
 /* 용량별 단가 override — 요금제 구간이 바뀌면 3사 모두 재계산 */
 function tierCapInfo(d, capIdx, t){
@@ -89,6 +110,7 @@ function qtyLabel(n){ return n===null ? '' : (n>0 ? String(n) : '재고없음');
 function tierOf(d, price){
   var t = d.tiers, best = null, low = null;
   for (var i=0;i<t.length;i++){
+    if (typeof t[i][0]!=='number') continue;   /* 'YOUTH' 같은 구분 키 티어는 가격 조회에서 제외 */
     if (t[i][0]===price) return t[i];
     if (t[i][0] < price && (!low || t[i][0] > low[0])) low = t[i];
     if (!best) best = t[i];
@@ -103,13 +125,13 @@ function installment(P, n){
 function quote(d, o){
   var p = planOf(d, o.planIdx) || plans(d.tel)[0];
   var capPrice = (d.caps[o.capIdx]||d.caps[0])[1];
-  var t = tierOf(d, p[2]);
-  var gp = t ? gpo(t[1], o.order) : 0;
+  var t = planTier(d, p);
+  var gp = tierGp(t, p, o.order);
   var pp = (t && t[2]) ? t[2][o.order] : 0;
   var ps = (t && t[3]) ? (t[3][o.order]||0) : 0;
   var ci = tierCapInfo(d, o.capIdx, t);
   if (ci){
-    gp = gpo(ci[0], o.order);
+    gp = (t[5] && p && t[5][p[0]] != null) ? gpo(t[5][p[0]], o.order) : gpo(ci[0], o.order);
     pp = ci[1] ? ci[1][o.order] : 0;
     ps = ci[2] ? (ci[2][o.order]||0) : 0;
   }
@@ -284,7 +306,7 @@ function renderGrid(){
   $('#listTitle').textContent = S.tel==='ALL' ? '이달의 특가폰' : telTxt+' 특가';
   $('#listSub').textContent = (S.order==='ALL' ? '가입유형별 최저 조건' : ORDER_LABEL[S.order]+' 조건')
     + ' 기준, 할부원금이 낮은 순으로 보여드립니다.';
-  $('#listNote').textContent = '표시 금액은 출고가 – 공통지원금 – 메카폰직영점할인 = 할부원금(단말기 실구매가)이며, 24개월 할부 시 연 5.9% 할부수수료가 적용됩니다. 기준 요금제는 개통일 포함 6개월 유지 조건입니다. 가격은 SKT 12월 15일 5차 단가표(마진 10만 원) · LG U+ 12월 17일 단가표(마진 15만 원) · KT 기존 정책 기준, 출고가·공통지원금은 제로노트 조회값, 재고는 통신사 재고표 기준이며, 재고가 없는 용량·색상은 "재고없음"으로 표시됩니다.';
+  $('#listNote').textContent = '표시 금액은 출고가 – 공통지원금 – 메카폰직영점할인 = 할부원금(단말기 실구매가)이며, 24개월 할부 시 연 5.9% 할부수수료가 적용됩니다. 기준 요금제는 개통일 포함 6개월 유지 조건입니다. 가격은 SKT 12월 15일 5차 단가표(마진 10만 원) · LG U+ 12월 17일 단가표(마진 15만 원) · KT 기존 정책 기준이며, LG U+ 청소년·키즈 요금제는 단가표 \'데이터플랜(청소년, 키즈)\' 열 기준으로 별도 계산됩니다. 출고가·공통지원금은 제로노트 조회값, 재고는 통신사 재고표 기준이고, 재고가 없는 용량·색상은 "재고없음"으로 표시됩니다.';
 }
 function renderDeals(){
   var list = DEVS.map(function(d){ var o=defOpt(d); return {d:d, q:quote(d,o)}; })
@@ -462,11 +484,14 @@ function paintDetail(){
   }
   var p = planOf(d, o.planIdx);
   var rec = o.planIdx === promoIdx(d);
+  var youth = isYouthPlan(p);
   $('#planVal').textContent = p ? p[1] : '';
   $('#planName').textContent = p ? p[1] : '';
   $('#planPrice').textContent = p ? won(p[2]) : '';
   $('#planBtn').classList.toggle('rec', rec);
-  $('#planRec').classList.toggle('hide', !rec);
+  $('#planRec').textContent = youth ? '청소년' : '추천';
+  $('#planRec').classList.toggle('youth', youth);
+  $('#planRec').classList.toggle('hide', !(rec || youth));
   var kr = $('#kidsRoom');
   if (kr){
     var room = Math.max(0, q.capPrice - q.gp);
@@ -509,9 +534,13 @@ function switchTel(id){
   no.halbu = o.halbu;
   if (curPlan){
     var list = plans(next.tel), pick = -1;
-    for (var i=0;i<next.plans.length;i++){
-      var pi = next.plans[i];
-      if (list[pi] && list[pi][2]===curPlan[2]){ pick = pi; break; }
+    for (var pass=0;pass<2 && pick<0;pass++){
+      for (var i=0;i<next.plans.length;i++){
+        var pi = next.plans[i];
+        if (!list[pi] || list[pi][2]!==curPlan[2]) continue;
+        if (pass===0 && isYouthPlan(list[pi])) continue;   /* 같은 가격이면 일반 요금제를 우선 */
+        pick = pi; break;
+      }
     }
     no.planIdx = pick>=0 ? pick : no.planIdx;
   }
@@ -552,23 +581,28 @@ function openPlanSheet(){
 function closePlanSheet(){
   $('#sheetMask').classList.remove('on'); $('#sheet').classList.remove('on');
 }
+function planRowHTML(i, p, o, d){
+  var rec = i === promoIdx(d), youth = isYouthPlan(p);
+  return '<button class="plan-row'+(i===o.planIdx?' on':'')+(rec?' rec':'')+'" data-act="set-plan" data-i="'+i+'">'
+    + '<span class="n">'+esc(p[1])+'</span>'
+    + (rec ? '<span class="plan-rec">추천</span>' : (youth ? '<span class="plan-tag">청소년</span>' : ''))
+    + '<span class="p">'+num(p[2])+'원</span>'
+    + '<svg class="tick"><use href="#i-check"/></svg>'
+    + (p[3] ? '<span class="pdesc">'+esc(p[3])+'</span>' : '')+'</button>';
+}
 function renderPlanRows(q){
   var d = dev(S.devId), o = S.opt;
   var list = plans(d.tel);
   var idxs = availIdx(d).slice().sort(function(a,b){ return (list[b]?list[b][2]:0) - (list[a]?list[a][2]:0); });
   q = (q||'').replace(/\s+/g,'').toLowerCase();
-  var rows = idxs.filter(function(i){ return list[i] && (!q || list[i][1].replace(/\s+/g,'').toLowerCase().indexOf(q)>=0); })
-    .map(function(i){
-      var p = list[i];
-      var rec = i === promoIdx(d);
-      return '<button class="plan-row'+(i===o.planIdx?' on':'')+(rec?' rec':'')+'" data-act="set-plan" data-i="'+i+'">'
-        + '<span class="n">'+esc(p[1])+'</span>'
-        + (rec ? '<span class="plan-rec">추천</span>' : '')
-        + '<span class="p">'+num(p[2])+'원</span>'
-        + '<svg class="tick"><use href="#i-check"/></svg>'
-        + (p[3] ? '<span class="pdesc">'+esc(p[3])+'</span>' : '')+'</button>';
-    }).join('');
-  $('#sheetBody').innerHTML = rows || '<p class="tiny" style="padding:16px 8px">검색 결과가 없습니다.</p>';
+  var pick = idxs.filter(function(i){ return list[i] && (!q || list[i][1].replace(/\s+/g,'').toLowerCase().indexOf(q)>=0); });
+  var gen = pick.filter(function(i){ return !isYouthPlan(list[i]); });
+  var youth = pick.filter(function(i){ return isYouthPlan(list[i]); });
+  function block(arr){ return arr.map(function(i){ return planRowHTML(i, list[i], o, d); }).join(''); }
+  var html = '';
+  if (gen.length) html += '<div class="plan-sec"><i class="bar"></i>일반 요금제</div>' + block(gen);
+  if (youth.length) html += '<div class="plan-sec youth"><i class="bar"></i>5G 청소년 · 키즈 (청소년 요율 적용)</div>' + block(youth);
+  $('#sheetBody').innerHTML = html || '<p class="tiny" style="padding:16px 8px">검색 결과가 없습니다.</p>';
 }
 
 /* ---------- checkout ---------- */
