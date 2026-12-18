@@ -343,14 +343,19 @@ function renderFaq(){
 var branchMap = null, branchPins = {};
 function branchByName(name){ return C.branches.filter(function(b){ return b.name===name; })[0] || null; }
 function telDigits(t){ return String(t||'').replace(/[^0-9+]/g,''); }
+function hasCert(b){ return !!(b.cert && b.cert.url); }
+function branchSoonBadge(){
+  return '<span class="soon-badge"><span class="soon-dot" aria-hidden="true"></span><b>오픈중</b> <span class="soon-sep" aria-hidden="true">·</span> <em>Coming Soon</em></span>';
+}
 function branchCertHTML(b){
-  if (!b.cert) return '';
+  if (!hasCert(b)) return '<div class="br-soon" role="note">'+branchSoonBadge()+'<small>사전승낙서 공개 예정</small></div>';
   return '<a class="br-cert" href="'+esc(b.cert.url)+'" target="_blank" rel="noopener">'
     + '<img src="./assets/kait-cert.png" alt="사전승낙서 확인 마크" loading="lazy">'
     + '<span><b>ICT마켓 사전승낙서 확인</b><em>승낙번호 '+esc(b.cert.no)+'</em><small>'+esc(b.cert.name)+' · '+esc(b.cert.date)+' 승낙</small></span></a>';
 }
 function branchPopupHTML(b){
   return '<div class="mpop">'
+    + (hasCert(b) ? '' : '<div class="mpop-soon">'+branchSoonBadge()+'</div>')
     + '<b>'+esc(b.name)+'</b>'
     + '<p>'+esc(b.addr)+'</p>'
     + '<p class="h">'+esc(b.hours)+'</p>'
@@ -375,7 +380,7 @@ function ensureBranchMap(){
   C.branches.forEach(function(b, i){
     var icon = L.divIcon({
       className: 'mpin-wrap',
-      html: '<span class="mpin'+(b.cert?' cert':'')+'">'+(i+1)+'</span>',
+      html: '<span class="mpin'+(hasCert(b)?' cert':' soon')+'">'+(i+1)+'</span>',
       iconSize: [30,30], iconAnchor: [15,15], popupAnchor: [0,-16]
     });
     var m = L.marker([b.lat, b.lng], { icon: icon, title: b.name }).addTo(branchMap);

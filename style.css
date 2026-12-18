@@ -255,6 +255,19 @@ s{text-decoration-thickness:1px}
 .br-cert b{font-size:11.5px;font-weight:800;color:var(--brand-deep)}
 .br-cert em{font-style:normal;font-size:11px;font-weight:700;color:var(--text)}
 .br-cert small{font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.br-soon{display:flex;align-items:center;gap:8px;margin-top:9px;padding:8px 10px;border-radius:11px;border:1px solid rgba(216,30,60,.18);background:radial-gradient(120% 160% at 100% 0%,rgba(232,200,132,.30),transparent 58%),linear-gradient(135deg,#fff6f7 0%,#fdecef 58%,#faf1e1 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 8px 18px -16px rgba(164,22,43,.45)}
+.soon-badge{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;padding:4px 10px 4px 8px;border-radius:999px;background:linear-gradient(135deg,#ec3753 0%,#d81e3c 42%,#a4162b 100%);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 0 0 1px rgba(232,200,132,.55),0 4px 12px -5px rgba(200,16,46,.6);font-size:11px;font-weight:800;line-height:1.1;letter-spacing:-.01em;white-space:nowrap}
+.soon-dot{width:5px;height:5px;border-radius:50%;background:#ffe6a3;box-shadow:0 0 0 2.5px rgba(255,230,163,.26);animation:soonPulse 2s ease-in-out infinite}
+.soon-badge b{font-weight:800;font-size:11px;color:#fff}
+.soon-sep{font-weight:800;color:#f3d28d;font-size:10px;margin:0 -1px}
+.soon-badge em{font-style:normal;font-weight:700;font-size:9.5px;letter-spacing:.05em;text-transform:uppercase;color:rgba(255,255,255,.88)}
+.br-soon small{font-size:10px;font-weight:700;letter-spacing:-.02em;color:var(--brand-deep);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@keyframes soonPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.8)}}
+@media (prefers-reduced-motion:reduce){ .soon-dot{animation:none} }
+@media (prefers-color-scheme: dark){
+  .br-soon{border-color:rgba(255,77,104,.28);background:radial-gradient(120% 160% at 100% 0%,rgba(232,200,132,.16),transparent 58%),linear-gradient(135deg,#2a1218 0%,#241318 58%,#201a10 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+  .br-soon small{color:#ffb0bc}
+}
 .br-pick{margin-top:9px;width:100%;height:36px;font-size:12.5px;border-radius:9px}
 .map-wrap{margin:14px 0 8px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface-2)}
 #storeMap{width:100%;height:400px}
@@ -264,9 +277,21 @@ s{text-decoration-thickness:1px}
 .mpin-wrap{background:none;border:0}
 .mpin{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:#c8102e;color:#fff;font-size:12px;font-weight:800;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.28);font-family:inherit}
 .mpin.cert{background:#12864b}
+.mpin.soon{background:linear-gradient(135deg,#e32743 0%,#c8102e 55%,#a4162b 100%);box-shadow:0 0 0 2px rgba(232,200,132,.9),0 2px 6px rgba(0,0,0,.28)}
+.map-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:8px 2px 0;font-size:11px;font-weight:700;color:var(--muted)}
+.lg-item{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.lg-pin{width:10px;height:10px;border-radius:50%;flex:0 0 auto}
+.lg-pin.cert{background:#12864b;box-shadow:0 0 0 2px rgba(18,134,75,.16)}
+.lg-pin.soon{background:linear-gradient(135deg,#e32743,#a4162b);box-shadow:0 0 0 2px rgba(232,200,132,.75)}
 .leaflet-popup-content{margin:10px 12px;font-family:inherit}
 .mpop{min-width:170px;font-size:12px;line-height:1.45;color:#222}
 .mpop b{font-size:13px;font-weight:800}
+.mpop-soon{display:flex;margin:0 0 6px}
+.mpop .soon-badge{padding:3px 8px 3px 6px;gap:4px}
+.mpop .soon-badge b{font-size:10px;font-weight:800;color:#fff}
+.mpop .soon-badge em{font-size:8.5px}
+.mpop .soon-sep{font-size:9px}
+.mpop .soon-dot{width:4px;height:4px}
 .mpop p{margin:3px 0 0;font-size:11.5px;color:#555}
 .mpop p.h{color:#12864b;font-weight:700}
 .mpop p.t a{color:#c8102e;font-weight:800}

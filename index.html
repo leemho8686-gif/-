@@ -17,7 +17,7 @@
 <meta name="twitter:description" content="전국 15개 메카폰 지점 매장 방문 상담·개통. 번호이동·기기변경 모두 당일 개통. 공통지원금과 메카폰직영점할인을 숨김 없이 공개합니다.">
 <link rel="icon" href="./assets/logo.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="./style.css?v=20261218j">
+<link rel="stylesheet" href="./style.css?v=20261218k">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -205,6 +205,10 @@
         <div class="map-wrap">
           <div id="storeMap" aria-label="메카폰 전국 지점 지도"></div>
         </div>
+        <div class="map-legend" aria-label="지도 핀 표시 안내">
+          <span class="lg-item"><i class="lg-pin cert"></i>사전승낙서 확인</span>
+          <span class="lg-item"><i class="lg-pin soon"></i>오픈중 · Coming Soon</span>
+        </div>
         <p class="map-hint" id="mapHint">지도 핀 또는 아래 지점 카드를 누르면 해당 지점으로 지도가 이동합니다. 카드를 누르면 그 지점이 방문 지점으로 선택되어 매장 방문 신청에 연결됩니다.</p>
         <div class="f-chip-row" id="brChips"></div>
         <div class="br-grid" id="brGrid"></div>
@@ -376,8 +380,8 @@
 <div class="toast" id="toast"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="./data.js?v=20261218j"></script>
-<script src="./content.js?v=20261218j"></script>
-<script src="./app.js?v=20261218j"></script>
+<script src="./data.js?v=20261218k"></script>
+<script src="./content.js?v=20261218k"></script>
+<script src="./app.js?v=20261218k"></script>
 </body>
 </html>
