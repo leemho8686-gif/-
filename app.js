@@ -311,7 +311,7 @@ function renderGrid(){
   $('#listEyebrow').textContent = S.tel==='ALL' ? "TODAY'S BEST PRICE" : (S.tel==='LGU+' ? 'LG U+ ONLY' : S.tel+' ONLY');
   $('#listTitle').textContent = S.tel==='ALL' ? '이달의 특가폰' : telTxt+' 특가';
   $('#listSub').textContent = (S.order==='ALL' ? '가입유형별 최저 조건' : ORDER_LABEL[S.order]+' 조건')
-    + ' 기준, 할부원금이 낮은 순으로 보여드립니다.';
+    + ' 기준, 할부원금이 낮은 모델부터 보여드립니다.';
   $('#listNote').textContent = '표시 금액은 출고가 – 공통지원금 – 메카폰직영점할인 = 할부원금(단말기 실구매가)이며, 24개월 할부 시 연 5.9% 할부수수료가 적용됩니다. 기준 요금제는 개통일 포함 6개월 유지 조건입니다. 가격은 12월 18일 휴대폰성지 메카폰 통합 단가표(SKT SK 지은 · KT KT 반추 · LG U+ LG 드림, 마진 15만 원) 기준이며, LG U+ 청소년·키즈 요금제는 단가표 \'데이터플랜(청소년, 키즈)\' 열 기준으로 별도 계산됩니다. 기본 요금제 외 구간의 공통지원금은 제로노트 조회값, 재고는 12월 18일 통신사 재고표 기준이고, 재고가 있는 용량·모델만 표시하며, 색상 옆 괄호 안 숫자는 해당 색상 재고 수량입니다. 재고가 0인 색상은 "재고 없음 (문의 바람)"으로 표시됩니다.';
 }
 function renderDeals(){
@@ -529,7 +529,7 @@ function renderDetail(){
    + '</div>'
    + (d.dp ? '<div class="dp-note"><b>⚠️ DP(전시)모델 안내</b><p>휴대폰 시연 모델로 사용되었던 단말기이나, 실개통은 안 된 <b>미개통 모델</b>입니다. 방문 신청하시기 전에 꼭 실물 사진을 보시고 신청하셔야 합니다. <b>개통 전 반품은 가능하나, 개통 후 취소는 절대 불가</b>하오니 주의하시기 바랍니다.</p></div>' : '')
    + (d.mnpOnly ? '<div class="dp-note"><b>ℹ️ 번호이동(MNP) 전용 단말 안내</b><p>이 모델은 통신사 재고표에 <b>(MNP전용단말)</b>로 표기된 물량입니다. <b>번호이동</b>으로만 개통할 수 있고 <b>기기변경·신규가입으로는 개통되지 않습니다.</b> 다른 가입유형으로 구매하실 경우 담당 상담사(010-9977-0049)에게 재고를 확인해 주세요.</p></div>' : '')
-   + '<div class="notice" style="margin-top:12px"><span><b>매장 방문 개통 안내</b> — 가까운 메카폰 지점을 방문해 상담·개통하세요. <b>기기변경</b>은 평일 방문 시 <b>당일 개통</b>이 진행되며, <b>번호이동</b>은 통신사 전산·물량 상황에 따라 개통이 다소 지연될 수 있고 <b>최대 10일가량</b> 소요될 수 있습니다. 방문 전 010-9977-0049로 재고를 확인하시면 빠릅니다. 방문 시 신분증을 지참해 주세요.</span></div>'
+   + '<div class="notice" style="margin-top:12px"><span><b>매장 방문 개통 안내</b> — 가까운 메카폰 지점을 방문해 상담·개통하세요. <b>기기변경·번호이동 모두</b> 평일 매장 방문 시 <b>당일 개통</b>이 진행됩니다. 방문 전 010-9977-0049로 재고를 확인하시면 빠릅니다. 방문 시 신분증을 지참해 주세요.</span></div>'
    + (d.kids ? '<div class="kids-box"><div class="kb-head"><b>U+키즈폰 결합 조건부 추가 할인</b><span class="kb-badge">최대 +26만 원</span></div>'
    +   '<p>010 신규가입 + 청소년요금제(28군 주니어) + 공통지원금 개통 + <b>당월 내 결합 완료</b> 조건을 모두 충족하면 <b>청소년결합 +12만 원</b>, <b>키즈폰활성화 +14만 원</b>이 더해져 최대 <b>+26만 원</b> 추가 할인이 적용됩니다.</p>'
    +   '<p class="kb-foot">결합하지 않거나 MNP·기기변경으로 개통하는 경우에는 기본 지원금만 적용됩니다. (지원금 조건 D+180일 유지)</p>'
@@ -614,10 +614,10 @@ function paintDetail(){
   var ot = $('#openTime');
   if (ot){
     ot.innerHTML = o.order==='UPGRADE'
-      ? '<span class="ot-i on">기기변경 · 평일 방문 시 <b>당일 개통</b></span><span class="ot-i">번호이동 · 최대 <b>10일</b> 소요</span>'
+      ? '<span class="ot-i on">기기변경 · 평일 매장 방문 시 <b>당일 개통</b></span><span class="ot-i">번호이동도 평일 매장 방문 시 <b>당일 개통</b></span>'
       : o.order==='PORT'
-        ? '<span class="ot-i">기기변경 · 평일 방문 시 <b>당일 개통</b></span><span class="ot-i on">번호이동 · 통신사 사정에 따라 최대 <b>10일</b> 지연</span>'
-        : '<span class="ot-i on">신규가입 · 통신사 심사 후 개통</span><span class="ot-i">번호이동 · 최대 <b>10일</b> 소요</span>';
+        ? '<span class="ot-i">기기변경도 평일 매장 방문 시 <b>당일 개통</b></span><span class="ot-i on">번호이동 · 평일 매장 방문 시 <b>당일 개통</b></span>'
+        : '<span class="ot-i on">신규가입 · 통신사 심사 후 개통</span><span class="ot-i">번호이동도 평일 매장 방문 시 <b>당일 개통</b></span>';
   }
   $('#halbuChips').innerHTML = [['cash','일시불'],['24','24개월']].map(function(x){
     return '<button class="chip'+(o.halbu===x[0]?' on':'')+'" data-act="set-halbu" data-h="'+x[0]+'">'+x[1]+'</button>';
@@ -794,7 +794,7 @@ function renderCheckout(){
   +     '<p>'+(ORDER_LABEL[o.order])+' 조건으로 신청됩니다.</p></div></div>'
   +   '<ul class="ot-list">'
   +     '<li><b>기기변경</b> — 평일 매장 방문 시 <b>당일 개통</b>이 진행됩니다.</li>'
-  +     '<li><b>번호이동</b> — 통신사 전산·물량 상황에 따라 개통이 다소 지연될 수 있으며 <b>최대 10일가량</b> 소요될 수 있습니다.</li>'
+  +     '<li><b>번호이동</b> — 평일 매장 방문 시 <b>당일 개통</b>이 진행됩니다. (신분증·새 통신사 유심 지참)</li>'
   +     '<li>방문 시 <b>신분증</b>을 지참해 주세요. 본인인증(PASS 또는 휴대폰 문자 인증)과 안면 인증이 진행됩니다.</li>'
   +   '</ul>'
   +   (d.kids ? '<p class="ot-kids">010 신규가입 + 청소년요금제 + 공통지원금 개통 + 당월 내 결합 완료 시 최대 +26만 원 추가 할인(청소년결합 +12만·키즈폰활성화 +14만)이 적용됩니다.</p>' : '')
@@ -966,7 +966,7 @@ function renderDone(r){
   +   '<a class="btn btn-line btn-block" href="tel:01099770049"><svg style="width:16px;height:16px"><use href="#i-phone"/></svg> 010-9977-0049 전화 상담</a>'
   +   '<button class="btn btn-line btn-block" data-go="home">홈으로</button>'
   + '</div>'
-  + '<div class="notice" style="margin-top:16px"><span><b>안내</b> — 접수된 방문 신청은 담당자 확인 후 순차적으로 연락드립니다. 방문 희망 일시는 지점 사정에 따라 조정될 수 있습니다. 신청번호와 연락처 뒤 4자리로 <b>신청/개통 조회</b>에서 어느 기기에서나 진행 상황을 확인하실 수 있습니다.</span></div>';
+  + '<div class="notice" style="margin-top:16px"><span><b>안내</b> — 접수된 방문 신청은 담당자 확인 후 010-9977-0049로 연락드립니다. 방문 희망 일시는 지점 사정에 따라 조정될 수 있습니다. 신청번호와 연락처 뒤 4자리로 <b>신청/개통 조회</b>에서 어느 기기에서나 진행 상황을 확인하실 수 있습니다.</span></div>';
   $('#doneBody').innerHTML = body;
 }
 
@@ -1018,7 +1018,7 @@ function renderTrack(r){
   var rcDesc = isBranch ? esc(r.branch||'') : '신청하신 조건은 담당자 상담 후 안내드립니다.';
   var telName = TEL_LABEL[r.tel] || (r.tel==='LGU' ? 'LG U+' : r.tel) || '';
   function cls(i){ if (r.cancel) return ''; return i < step ? 'done' : (i === step ? 'now' : ''); }
-  var openText = '명의자 본인인증 후 개통 · ' + (r.order==='기기변경' ? '기기변경은 평일 매장 방문 시 당일' : '번호이동은 통신사 사정에 따라 최대 10일');
+  var openText = '명의자 본인인증 후 개통 · 번호이동·기기변경 모두 평일 매장 방문 시 당일 개통';
   host.innerHTML = '<div class="panel">'
     + '<div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap">'
     +   '<b class="mono" style="font-size:16px">'+esc(r.no)+'</b>'
@@ -1028,7 +1028,7 @@ function renderTrack(r){
     + (r.cancel ? '<div class="notice" style="margin-top:12px"><span><b>취소된 신청</b> — 진행에 대해 궁금하시면 010-9977-0049로 연락 주세요.</span></div>' : '')
     + '<div class="track">'
     +   '<div class="tk '+cls(0)+'"><div class="l"></div><div><div class="t">방문 신청 접수</div><div class="d">'+esc(r.at)+' · '+esc(r.model)+' '+esc(r.cap)+'</div></div></div>'
-    +   '<div class="tk '+cls(1)+'"><div class="l"></div><div><div class="t">상담'+((step>=1||r.cancel)?' 완료':' 대기')+'</div><div class="d">'+(step>=1 ? '담당자가 신청을 확인했습니다.' : '담당자 확인 후 010-9977-0049로 연락드립니다.')+'</div></div></div>'
+    +   '<div class="tk '+cls(1)+'"><div class="l"></div><div><div class="t">상담'+((step>=1||r.cancel)?' 완료':' 예정')+'</div><div class="d">'+(step>=1 ? '담당자가 신청을 확인했습니다.' : '담당자 확인 후 010-9977-0049로 연락드립니다.')+'</div></div></div>'
     +   '<div class="tk '+cls(2)+'"><div class="l"></div><div><div class="t">개통 진행</div><div class="d">'+openText+'</div></div></div>'
     +   '<div class="tk '+cls(3)+'"><div class="l"></div><div><div class="t">매장 방문 개통</div><div class="d">'+rcDesc+'</div></div></div>'
     + '</div>'
