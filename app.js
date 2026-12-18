@@ -276,9 +276,12 @@ function cardHTML(d, idx, showTotal){
     +   (hot ? '<span class="card-rate">'+q.rate+'%</span>' : '')
     + '</div>'
     + '<div class="card-name">'+esc(d.name)+'</div>'
-    + '<div class="card-dots">'+d.colors.slice(0,5).map(function(c){
+    + '<div class="card-meta">'
+    +   '<span class="card-type type-'+o.order+'">'+ORDER_LABEL[o.order]+'</span>'
+    +   '<span class="card-dots">'+d.colors.slice(0,5).map(function(c){
           return '<span class="dot" style="background:'+c[0]+'" title="'+esc(c[1])+'"></span>';
-        }).join('')+'<span class="card-order">'+ORDER_LABEL[o.order]+'</span></div>'
+        }).join('')+'</span>'
+    + '</div>'
     + '<div class="card-rows">'
     +   '<div class="crow"><span>출고가</span><b>'+num(q.capPrice)+'</b></div>'
     +   '<div class="crow minus"><span>공통지원금</span><b>'+minus(q.gp)+'</b></div>'
@@ -333,7 +336,7 @@ function renderGrid(){
   $('#listTitle').textContent = S.tel==='ALL' ? '전체 단말기' : telTxt+' 특가';
   $('#listSub').textContent = (S.order==='ALL' ? '가입유형별 기본 조건' : ORDER_LABEL[S.order]+' 조건')
     + ' 기준으로 재고 보유 모델을 먼저, 총 할인액(공통지원금 + 메카폰직영점할인)이 큰 순서대로 보여드립니다. 카드를 누르면 조건별 견적을 바로 계산해 드립니다.';
-  $('#listNote').textContent = '표시 금액은 출고가 – 공통지원금 – 메카폰직영점할인 = 할부원금(단말기 실구매가)이며, 24개월 할부 시 연 5.9% 할부수수료가 적용됩니다. 기준 요금제는 개통일 포함 6개월 유지 조건입니다. 가격은 12월 18일 휴대폰성지 메카폰 통합 단가표(SKT SK 지은 · KT KT 반추 · LG U+ LG 드림, 마진 15만 원) 기준이며, LG U+ 청소년·키즈 요금제는 단가표 \'데이터플랜(청소년, 키즈)\' 열 기준으로 별도 계산됩니다. 기본 요금제 외 구간의 공통지원금은 제로노트 조회값, 재고는 12월 18일 통신사 재고표 기준이고, 재고가 있는 용량·모델만 표시하며, 색상 옆 괄호 안 숫자는 해당 색상 재고 수량입니다. 재고가 0인 색상은 "재고 없음 (문의 바람)"으로 표시됩니다. 목록은 재고 보유 모델을 먼저, 총 할인액(공통지원금 + 메카폰직영점할인)이 큰 순서대로 정렬하며(동률 시 공통지원금 → 메카폰직영점할인 큰 순서), 재고가 없는 모델은 목록 뒤에 배치됩니다.';
+  $('#listNote').textContent = '표시 금액은 출고가 – 공통지원금 – 메카폰직영점할인 = 할부원금(단말기 실구매가)이며, 24개월 할부 시 연 5.9% 할부수수료가 적용됩니다. 기준 요금제는 개통일 포함 6개월 유지 조건입니다. 가격은 12월 18일 휴대폰성지 메카폰 통합 단가표(SKT SK 지은 · KT KT 반추 · LG U+ LG 드림, 마진 15만 원) 기준이며, LG U+ 청소년·키즈 요금제는 단가표 \'데이터플랜(청소년, 키즈)\' 열 기준으로 별도 계산됩니다. 기본 요금제 외 구간의 공통지원금은 제로노트 조회값, 재고는 12월 18일 통신사 재고표 기준이며, 색상 옆 괄호 안 숫자는 해당 색상 재고 수량입니다. 재고가 0인 색상·용량과 재고표에 없는 단가표 신규 등재 모델·용량은 "재고 없음 (문의 바람)"으로 표시됩니다. 목록은 재고 보유 모델을 먼저, 총 할인액(공통지원금 + 메카폰직영점할인)이 큰 순서대로 정렬하며(동률 시 공통지원금 → 메카폰직영점할인 큰 순서), 재고가 없는 모델은 목록 뒤에 배치됩니다.';
 }
 /* 이달의 특가폰 — 현재 판매 중·재고를 보유한 모델(재고 수량 > 0인 색상 보유) 중 할부원금 0원인 단말기만,
    총 할인액(공통지원금 + 메카폰직영점할인)이 큰 순서대로 노출 */
