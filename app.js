@@ -848,7 +848,7 @@ function renderDone(r){
   + '<div class="panel done-card">'
   +   '<div class="done-mark"><svg><use href="#i-check"/></svg></div>'
   +   '<h2>매장 등록이 완료되었습니다</h2>'
-  +   '<p>선택하신 조건으로 <b>'+esc(br?br.name:'')+'</b> 방문 등록이 접수되었습니다.<br>매장 방문 시 아래 접수번호를 보여 주시면 선택하신 조건을 바로 확인할 수 있습니다.</p>'
+  +   '<p>선택하신 조건으로 <b>'+esc(br?br.name:'')+'</b>에 방문 등록이 접수되었습니다.<br>매장 방문 시 아래 접수번호를 보여 주시면 선택하신 조건을 바로 확인할 수 있습니다.</p>'
   +   '<div class="order-no"><span>접수번호</span><b>'+esc(r.no)+'</b></div>'
   +   '<div class="ok-rows">'
   +     '<div><span>단말기</span><b>'+esc(r.model)+' · '+esc(r.cap)+(r.color?' · '+esc(r.color):'')+'</b></div>'
