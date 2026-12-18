@@ -162,7 +162,7 @@ function defOpt(d){
 }
 
 /* ---------- state ---------- */
-var S = { view:'home', tel:'ALL', order:'ALL', q:'', brRegion:'전체', faqCat:'전체',
+var S = { view:'home', tel:'ALL', order:'ALL', q:'', brRegion:'전체', faqCat:'전체', branchName:null,
           devId:null, opt:null, lastOrder:null, dpAck:{} };
 var navStack = ['home'];
 
@@ -306,7 +306,7 @@ function renderGrid(){
   $('#listTitle').textContent = S.tel==='ALL' ? '이달의 특가폰' : telTxt+' 특가';
   $('#listSub').textContent = (S.order==='ALL' ? '가입유형별 최저 조건' : ORDER_LABEL[S.order]+' 조건')
     + ' 기준, 할부원금이 낮은 순으로 보여드립니다.';
-  $('#listNote').textContent = '표시 금액은 출고가 – 공통지원금 – 메카폰직영점할인 = 할부원금(단말기 실구매가)이며, 24개월 할부 시 연 5.9% 할부수수료가 적용됩니다. 기준 요금제는 개통일 포함 6개월 유지 조건입니다. 가격은 SKT·LG U+ 12월 18일 메카폰 단가표(SKT 마진 10만 원 · LG U+ 마진 15만 원) · KT 기존 정책 기준이며, LG U+ 청소년·키즈 요금제는 단가표 \'데이터플랜(청소년, 키즈)\' 열 기준으로 별도 계산됩니다. 출고가·공통지원금은 제로노트 조회값, 재고는 12월 18일 통신사 재고표 기준이고, 재고가 있는 용량·모델만 표시하며, 색상 옆 괄호 안 숫자는 해당 색상 재고 수량입니다. 재고가 0인 색상은 "재고 없음 (문의 바람)"으로 표시됩니다.';
+  $('#listNote').textContent = '표시 금액은 출고가 – 공통지원금 – 메카폰직영점할인 = 할부원금(단말기 실구매가)이며, 24개월 할부 시 연 5.9% 할부수수료가 적용됩니다. 기준 요금제는 개통일 포함 6개월 유지 조건입니다. 가격은 12월 18일 휴대폰성지 메카폰 통합 단가표(SKT SK 지은 · KT KT 반추 · LG U+ LG 드림, 마진 15만 원) 기준이며, LG U+ 청소년·키즈 요금제는 단가표 \'데이터플랜(청소년, 키즈)\' 열 기준으로 별도 계산됩니다. 출고가·공통지원금은 제로노트 조회값, 재고는 12월 18일 통신사 재고표 기준이고, 재고가 있는 용량·모델만 표시하며, 색상 옆 괄호 안 숫자는 해당 색상 재고 수량입니다. 재고가 0인 색상은 "재고 없음 (문의 바람)"으로 표시됩니다.';
 }
 function renderDeals(){
   var list = DEVS.map(function(d){ var o=defOpt(d); return {d:d, q:quote(d,o)}; })
@@ -335,6 +335,74 @@ function renderFaq(){
 }
 
 /* ---------- branches ---------- */
+var branchMap = null, branchPins = {};
+function branchByName(name){ return C.branches.filter(function(b){ return b.name===name; })[0] || null; }
+function telDigits(t){ return String(t||'').replace(/[^0-9+]/g,''); }
+function branchCertHTML(b){
+  if (!b.cert) return '';
+  return '<a class="br-cert" href="'+esc(b.cert.url)+'" target="_blank" rel="noopener">'
+    + '<img src="./assets/kait-cert.png" alt="사전승낙서 확인 마크" loading="lazy">'
+    + '<span><b>ICT마켓 사전승낙서 확인</b><em>승낙번호 '+esc(b.cert.no)+'</em><small>'+esc(b.cert.name)+' · '+esc(b.cert.date)+' 승낙</small></span></a>';
+}
+function branchPopupHTML(b){
+  return '<div class="mpop">'
+    + '<b>'+esc(b.name)+'</b>'
+    + '<p>'+esc(b.addr)+'</p>'
+    + '<p class="h">'+esc(b.hours)+'</p>'
+    + '<p class="t"><a href="tel:'+telDigits(b.tel)+'">'+esc(b.tel)+'</a>'+(b.telNote?' ('+esc(b.telNote)+')':'')+'</p>'
+    + '<div class="mpop-act">'
+    +   '<button type="button" data-act="pick-branch" data-name="'+esc(b.name)+'">이 지점으로 방문 신청</button>'
+    +   '<a href="'+esc(b.place)+'" target="_blank" rel="noopener">네이버 지도</a>'
+    + '</div></div>';
+}
+function ensureBranchMap(){
+  var el = document.getElementById('storeMap');
+  if (!el) return null;
+  if (branchMap) return branchMap;
+  if (!window.L){
+    el.innerHTML = '<div class="map-fallback">지도를 불러오지 못했습니다. 아래 지점 목록에서 지점 정보를 확인해 주세요.</div>';
+    return null;
+  }
+  branchMap = L.map(el, { scrollWheelZoom:false }).setView([36.35, 127.4], 7);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(branchMap);
+  var pts = [];
+  C.branches.forEach(function(b, i){
+    var icon = L.divIcon({
+      className: 'mpin-wrap',
+      html: '<span class="mpin'+(b.cert?' cert':'')+'">'+(i+1)+'</span>',
+      iconSize: [30,30], iconAnchor: [15,15], popupAnchor: [0,-16]
+    });
+    var m = L.marker([b.lat, b.lng], { icon: icon, title: b.name }).addTo(branchMap);
+    m.bindPopup(branchPopupHTML(b), { minWidth: 190 });
+    m.on('click', function(){
+      if (S.branchName !== b.name){ S.branchName = b.name; paintBranchSelection(); }
+    });
+    branchPins[b.name] = m;
+    pts.push([b.lat, b.lng]);
+  });
+  if (pts.length) branchMap.fitBounds(pts, { padding: [24,24] });
+  return branchMap;
+}
+function paintBranchSelection(){
+  $$('#brGrid .br').forEach(function(el){ el.classList.toggle('on', el.dataset.name === S.branchName); });
+  var hint = $('#mapHint');
+  var b = S.branchName ? branchByName(S.branchName) : null;
+  if (hint) hint.textContent = b
+    ? ('선택한 지점: ' + b.name + ' — 매장 방문 신청 시 이 지점이 선택됩니다. ' + b.addr)
+    : '지도 핀 또는 아래 지점 카드를 누르면 해당 지점으로 지도가 이동합니다. 카드를 누르면 그 지점이 방문 지점으로 선택되어 매장 방문 신청에 연결됩니다.';
+}
+function focusBranch(name, pan){
+  var b = branchByName(name);
+  if (!b) return;
+  S.branchName = b.name;
+  paintBranchSelection();
+  if (branchMap && branchPins[name]){
+    if (pan !== false){ branchMap.setView([b.lat, b.lng], Math.max(branchMap.getZoom(), 15)); }
+    branchPins[name].openPopup();
+  }
+}
 function renderBranches(){
   var regions = ['전체'].concat(C.branches.reduce(function(acc,b){
     if (acc.indexOf(b.region)<0) acc.push(b.region); return acc;
@@ -345,17 +413,23 @@ function renderBranches(){
   }).join('');
   var list = C.branches.filter(function(b){ return S.brRegion==='전체' || b.region===S.brRegion; });
   $('#brGrid').innerHTML = list.map(function(b){
-    var addr = b.addr.split('|');
-    return '<article class="br">'
+    return '<article class="br'+(S.branchName===b.name?' on':'')+'" data-act="branch-focus" data-name="'+esc(b.name)+'">'
       + '<span class="rg">'+esc(b.region)+'</span>'
       + '<h4>'+esc(b.name)+'</h4>'
-      + '<p class="ad2">'+esc(addr[0].trim())+'</p>'
-      + (addr[1] ? '<p>'+esc(addr[1].trim())+'</p>' : '')
+      + '<p class="ad2">'+esc(b.addr)+'</p>'
+      + (b.find ? '<p class="find">'+esc(b.find)+'</p>' : '')
+      + '<p class="br-meta"><b>영업시간</b> '+esc(b.hours)+'</p>'
+      + '<p class="br-meta"><b>전화</b> <a href="tel:'+telDigits(b.tel)+'">'+esc(b.tel)+'</a>'+(b.telNote?' <span class="note">('+esc(b.telNote)+')</span>':'')+'</p>'
+      + branchCertHTML(b)
       + '<div class="br-links">'
-      +   '<a href="tel:'+b.tel.replace(/-/g,'')+'"><svg><use href="#i-phone"/></svg> 전화</a>'
-      +   '<a class="map" href="'+b.map+'" target="_blank" rel="noopener"><svg><use href="#i-pin"/></svg> 네이버 지도</a>'
-      + '</div></article>';
+      +   '<a href="tel:'+telDigits(b.tel)+'"><svg><use href="#i-phone"/></svg> 전화</a>'
+      +   '<a class="map" href="'+esc(b.place)+'" target="_blank" rel="noopener"><svg><use href="#i-pin"/></svg> 네이버 지도</a>'
+      + '</div>'
+      + '<button type="button" class="btn btn-red br-pick" data-act="pick-branch" data-name="'+esc(b.name)+'">이 지점으로 방문 신청</button>'
+      + '</article>';
   }).join('');
+  ensureBranchMap();
+  paintBranchSelection();
 }
 
 /* ---------- detail ---------- */
@@ -671,7 +745,7 @@ function renderCheckout(){
   +     '<p>매장 방문 상담·개통을 위해 방문하실 지점과 희망 일시를 선택해 주세요.</p></div></div>'
   +   '<div class="field"><label for="coBranch">방문 지점</label>'
   +     '<select class="select" id="coBranch"><option value="">방문하실 지점을 선택해 주세요</option>'
-  +     C.branches.map(function(b){ return '<option value="'+esc(b.name)+'">'+esc(b.name)+' ('+esc(b.region)+')</option>'; }).join('')
+  +     C.branches.map(function(b){ return '<option value="'+esc(b.name)+'"'+(S.branchName===b.name?' selected':'')+'>'+esc(b.name)+' ('+esc(b.region)+')</option>'; }).join('')
   +     '</select>'
   +     '<span class="hint" id="coBranchHint">지점을 선택하시면 주소가 여기에 표시됩니다.</span>'
   +     '<span class="err" id="coBranchErr">방문하실 지점을 선택해 주세요.</span></div>'
@@ -738,13 +812,21 @@ function renderCheckout(){
 }
 function bindCheckout(){
   var sel = $('#coBranch');
-  if (sel) sel.addEventListener('change', function(){
-    var b = C.branches.filter(function(x){ return x.name===sel.value; })[0];
+  function branchHint(){
+    var b = sel ? branchByName(sel.value) : null;
     var hint = $('#coBranchHint');
     if (!hint) return;
-    if (b){ var ad = b.addr.split('|'); hint.textContent = ad[0].trim() + (ad[1] ? ' ' + ad[1].trim() : ''); }
-    else hint.textContent = '지점을 선택하시면 주소가 여기에 표시됩니다.';
-  });
+    if (b){
+      hint.textContent = b.addr + (b.find ? ' · ' + b.find : '') + ' · ' + b.hours + ' · ' + b.tel + (b.telNote ? ' (' + b.telNote + ')' : '');
+    } else hint.textContent = '지점을 선택하시면 주소가 여기에 표시됩니다.';
+  }
+  if (sel){
+    branchHint();
+    sel.addEventListener('change', function(){
+      S.branchName = sel.value || null;
+      branchHint();
+    });
+  }
   var iw = $('#internetWrap'), ic = $('#coInternet');
   iw.addEventListener('click', function(e){
     e.preventDefault();
@@ -1056,6 +1138,18 @@ document.addEventListener('click', function(e){
   if (act==='faq'){ t.parentNode.classList.toggle('open'); return; }
   if (act==='faq-cat'){ S.faqCat = t.dataset.c; renderFaq(); return; }
   if (act==='br-region'){ S.brRegion = t.dataset.r; renderBranches(); return; }
+  if (act==='branch-focus'){ focusBranch(t.dataset.name, true); return; }
+  if (act==='pick-branch'){
+    var _br = branchByName(t.dataset.name);
+    if (!_br) return;
+    S.branchName = _br.name;
+    paintBranchSelection();
+    toast(_br.name + '을(를) 방문 지점으로 선택했습니다. 모델에서 「매장 방문 신청」을 눌러 주세요.');
+    if (S.view !== 'home') go('home');
+    var _sec = document.getElementById('sec-list');
+    if (_sec) _sec.scrollIntoView({behavior:'smooth', block:'start'});
+    return;
+  }
   if (act==='track-now'){ go('orders'); trackOrder(S.lastOrder?S.lastOrder.no:''); return; }
   if (act==='track-order'){ var _no = t.dataset.no; $('#trackNo').value = _no; var _rec = lsGet('mp.order.'+_no, null); if (_rec && $('#trackPhone') && !$('#trackPhone').value) $('#trackPhone').value = phoneDigits(_rec.phone).slice(-4); trackOrder(_no); return; }
   if (t.dataset.go){ go(t.dataset.go); return; }

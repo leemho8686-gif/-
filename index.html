@@ -16,6 +16,7 @@
 <meta name="twitter:title" content="휴대폰 성지 메카폰">
 <meta name="twitter:description" content="전국 15개 메카폰 지점 매장 방문 상담·개통. 공통지원금과 메카폰직영점할인을 숨김 없이 공개합니다.">
 <link rel="icon" href="./assets/logo.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="./style.css?v=20261218b">
 </head>
 <body>
@@ -201,6 +202,10 @@
           <a class="btn btn-red" style="flex:1" href="tel:01099770049"><svg style="width:16px;height:16px"><use href="#i-phone"/></svg> 전화 상담</a>
           <a class="btn btn-line" style="flex:1" href="https://open.kakao.com/o/sqDB7IZi" target="_blank" rel="noopener"><svg style="width:16px;height:16px"><use href="#i-chat"/></svg> 카톡 상담</a>
         </div>
+        <div class="map-wrap">
+          <div id="storeMap" aria-label="메카폰 전국 지점 지도"></div>
+        </div>
+        <p class="map-hint" id="mapHint">지도 핀 또는 아래 지점 카드를 누르면 해당 지점으로 지도가 이동합니다. 카드를 누르면 그 지점이 방문 지점으로 선택되어 매장 방문 신청에 연결됩니다.</p>
         <div class="f-chip-row" id="brChips"></div>
         <div class="br-grid" id="brGrid"></div>
         <p class="tiny" style="margin:16px 2px 0">방문 전 전화 010-9977-0049 또는 카카오톡으로 재고·가격을 확인하시면 더 빠르게 상담받으실 수 있습니다. 「매장 방문 신청」에서 방문하실 지점과 희망 일시를 선택하실 수 있습니다.</p>
@@ -387,6 +392,7 @@
 
 <div class="toast" id="toast"></div>
 
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="./data.js?v=20261218b"></script>
 <script src="./content.js?v=20261218b"></script>
 <script src="./app.js?v=20261218b"></script>
