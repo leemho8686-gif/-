@@ -163,7 +163,7 @@ function defOpt(d){
 
 /* ---------- state ---------- */
 var S = { view:'home', tel:'ALL', order:'ALL', q:'', brRegion:'전체', faqCat:'전체', branchName:null,
-          devId:null, opt:null, lastOrder:null, dpAck:{} };
+          devId:null, opt:null, lastOrder:null };
 var navStack = ['home'];
 
 /* ---------- views ---------- */
@@ -271,8 +271,7 @@ function cardHTML(d, idx){
     +   '<img src="'+img+'" alt="'+esc(d.name)+'" loading="lazy" decoding="async">'
     +   '<span class="card-tag car" style="background:'+CAR_COLOR[d.tel]+'">'+TEL_LABEL[d.tel]+'</span>'
     +   (q.oos ? '<span class="card-oos">재고 없음</span>' : '')
-    +   (d.dp ? '<span class="card-dp">DP모델</span>' : '')
-   +   (d.mnpOnly ? '<span class="card-dp">번호이동 전용</span>' : '')
+   +   (d.mnpOnly ? '<span class="card-badge">번호이동 전용</span>' : '')
     +   (hot ? '<span class="card-rate">'+q.rate+'%</span>' : '')
     + '</div>'
     + '<div class="card-name">'+esc(d.name)+'</div>'
@@ -485,7 +484,6 @@ function renderDetail(){
    + '<div class="d-media">'
    + '<div class="gallery">'
    +   '<div class="badge-tl"><span class="pill red">'+TEL_LABEL[d.tel]+'</span>'
-   +     (d.dp ? '<span class="pill dpp">DP모델</span>' : '')
    +     (d.mnpOnly ? '<span class="pill red">번호이동 전용</span>' : '')
    +     (o.disc==='public' ? '<span class="pill gold">공통지원금</span>' : '<span class="pill gold">선택약정 25%</span>')+'</div>'
    +   '<div class="gimg" id="dImg" role="img" aria-label="'+esc(d.name)+'"></div>'
@@ -527,8 +525,7 @@ function renderDetail(){
    +   '</div>'
    +   '<p class="pg-foot">※ 선택약정(25% 요금할인) 개통은 보통 M+3개월(93~125일) 이후 변경 가능합니다. 통신사 정책 및 일부 특수 요금제에 따라 달라질 수 있으니 정확한 기준은 010-9977-0049 또는 통신사 고객센터에서 확인해 주세요.</p>'
    + '</div>'
-   + (d.dp ? '<div class="dp-note"><b>⚠️ DP(전시)모델 안내</b><p>휴대폰 시연 모델로 사용되었던 단말기이나, 실개통은 안 된 <b>미개통 모델</b>입니다. 방문 신청하시기 전에 꼭 실물 사진을 보시고 신청하셔야 합니다. <b>개통 전 반품은 가능하나, 개통 후 취소는 절대 불가</b>하오니 주의하시기 바랍니다.</p></div>' : '')
-   + (d.mnpOnly ? '<div class="dp-note"><b>ℹ️ 번호이동(MNP) 전용 단말 안내</b><p>이 모델은 통신사 재고표에 <b>(MNP전용단말)</b>로 표기된 물량입니다. <b>번호이동</b>으로만 개통할 수 있고 <b>기기변경·신규가입으로는 개통되지 않습니다.</b> 다른 가입유형으로 구매하실 경우 담당 상담사(010-9977-0049)에게 재고를 확인해 주세요.</p></div>' : '')
+   + (d.mnpOnly ? '<div class="info-note"><b>ℹ️ 번호이동(MNP) 전용 단말 안내</b><p>이 모델은 통신사 재고표에 <b>(MNP전용단말)</b>로 표기된 물량입니다. <b>번호이동</b>으로만 개통할 수 있고 <b>기기변경·신규가입으로는 개통되지 않습니다.</b> 다른 가입유형으로 구매하실 경우 담당 상담사(010-9977-0049)에게 재고를 확인해 주세요.</p></div>' : '')
    + '<div class="notice" style="margin-top:12px"><span><b>매장 방문 개통 안내</b> — 가까운 메카폰 지점을 방문해 상담·개통하세요. <b>기기변경·번호이동 모두</b> 평일 매장 방문 시 <b>당일 개통</b>이 진행됩니다. 방문 전 010-9977-0049로 재고를 확인하시면 빠릅니다. 방문 시 신분증을 지참해 주세요.</span></div>'
    + (d.kids ? '<div class="kids-box"><div class="kb-head"><b>U+키즈폰 결합 조건부 추가 할인</b><span class="kb-badge">최대 +26만 원</span></div>'
    +   '<p>010 신규가입 + 청소년요금제(28군 주니어) + 공통지원금 개통 + <b>당월 내 결합 완료</b> 조건을 모두 충족하면 <b>청소년결합 +12만 원</b>, <b>키즈폰활성화 +14만 원</b>이 더해져 최대 <b>+26만 원</b> 추가 할인이 적용됩니다.</p>'
@@ -662,20 +659,9 @@ function switchTel(id){
   renderDetail();
   window.scrollTo(0,0);
 }
-function dpNotice(d){
-  var n = (D.notice && D.notice.dp) || {};
-  var m = $('#dpModal');
-  if (!m) return;
-  $('#dpTitle').textContent = n.title || '⚠️ DP(전시)모델 안내';
-  $('#dpBody').textContent = n.body || '';
-  $('#dpOk').textContent = n.button || '확인하고 보기';
-  m.classList.add('on');
-  $('#dpOk').dataset.id = d.id;
-}
 function openDevice(id){
   var d = dev(id);
   if (!d) return;
-  if (d.dp && !S.dpAck[id]){ dpNotice(d); S.dpAck[id] = true; return; }
   S.devId = id;
   S.opt = defOpt(d);
   renderDetail();
@@ -1195,15 +1181,6 @@ $('#sheetMask').addEventListener('click', closePlanSheet);
 if ($('#sheetClose')) $('#sheetClose').addEventListener('click', closePlanSheet);
 document.addEventListener('keydown', function(e){ if (e.key==='Escape' && $('#sheet').classList.contains('on')) closePlanSheet(); });
 $('#modalClose').addEventListener('click', closeModal);
-function closeDp(){ $('#dpModal').classList.remove('on'); }
-$('#dpClose').addEventListener('click', closeDp);
-$('#dpCancel').addEventListener('click', closeDp);
-$('#dpModal').addEventListener('click', function(e){ if (e.target.id==='dpModal') closeDp(); });
-$('#dpOk').addEventListener('click', function(e){
-  var id = e.currentTarget.dataset.id; closeDp();
-  var d = dev(id); if (!d) return;
-  S.devId = id; S.opt = defOpt(d); renderDetail(); go('detail');
-});
 $('#modal').addEventListener('click', function(e){ if (e.target.id==='modal') closeModal(); });
 $('#trackBtn').addEventListener('click', function(){ trackOrder($('#trackNo').value); });
 $('#trackNo').addEventListener('keydown', function(e){ if (e.key==='Enter'){ e.preventDefault(); trackOrder($('#trackNo').value); } });
