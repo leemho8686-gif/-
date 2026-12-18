@@ -1,4 +1,4 @@
-/* 휴대폰 성지 메카폰 — 매장 방문 상담·개통 (app) */
+/* 휴대폰성지 메카폰 — 매장 방문 상담·개통 (app) */
 (function(){
 'use strict';
 var D = window.STORE_DATA, C = window.STORE_CONTENT;
@@ -558,7 +558,7 @@ function paintDetail(){
     }).join('');
   } else { telOpt.classList.add('hide'); }
   $('#capVal').textContent = (d.caps[o.capIdx][0]>=1000 ? (d.caps[o.capIdx][0]/1000)+'TB' : d.caps[o.capIdx][0]+'GB') + ' · ' + won(d.caps[o.capIdx][1]);
-  $('#dCapLine').textContent = '출고가 ' + won(d.caps[o.capIdx][1]) + ' · 휴대폰 성지 메카폰';
+  $('#dCapLine').textContent = '출고가 ' + won(d.caps[o.capIdx][1]) + ' · 휴대폰성지 메카폰';
   $('#capChips').innerHTML = d.caps.map(function(c,i){
     var lbl = (c[0]>=1000 ? (c[0]/1000)+'TB' : c[0]+'GB');
     var tot = capQty(d, i), ok = capOK(d, i);
@@ -934,7 +934,7 @@ function renderDone(r){
   + '<div class="panel done-card">'
   +   '<div class="done-mark"><svg><use href="#i-check"/></svg></div>'
   +   '<h2>방문 신청이 접수되었습니다</h2>'
-  +   '<p>휴대폰 성지 메카폰 담당자가 확인 후 <b>010-9977-0049</b>로 연락드립니다.<br>상담 시간 평일·토요일 10:00~19:00 (일·공휴일 휴무)</p>'
+  +   '<p>휴대폰성지 메카폰 담당자가 확인 후 <b>010-9977-0049</b>로 연락드립니다.<br>상담 시간 평일·토요일 10:00~19:00 (일·공휴일 휴무)</p>'
   +   '<div class="order-no"><span>신청번호</span><b>'+esc(r.no)+'</b></div>'
   +   '<div class="ok-rows">'
   +     '<div><span>신청 상품</span><b>'+esc(r.model)+' · '+esc(r.cap)+'</b></div>'
@@ -1191,6 +1191,8 @@ $('#qnSecretWrap').addEventListener('click', function(e){
   if (e.target!==i) i.checked = !i.checked;
   $('#qnSecretWrap').classList.toggle('on', i.checked);
 });
+var brandHome = document.querySelector('.hdr .brand');
+if (brandHome) brandHome.addEventListener('click', function(e){ e.preventDefault(); window.location.href = './'; });
 
 /* ---------- init ---------- */
 function heroArt(){

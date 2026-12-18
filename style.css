@@ -1,4 +1,4 @@
-/* 휴대폰 성지 메카폰 — 매장 방문 상담·개통 */
+/* 휴대폰성지 메카폰 — 매장 방문 상담·개통 */
 :root{
   --ink:#0a0a0c;
   --ink-2:#131318;
@@ -67,7 +67,15 @@ s{text-decoration-thickness:1px}
 .icon-btn svg{width:15px;height:15px}
 .icon-btn.kakao{background:#f7e34b;border-color:#f7e34b;color:#2b2405}
 .icon-btn.alt{background:var(--surface-2)}
-@media(max-width:420px){ .icon-btn .lbl{display:none} .icon-btn{padding:0 9px} }
+@media(max-width:600px){
+  .hdr-top{flex-wrap:wrap;gap:8px;padding:8px 12px}
+  .brand{flex:1 1 100%;min-width:0;gap:8px}
+  .brand img{width:28px;height:28px;flex:0 0 auto}
+  .brand span{white-space:nowrap}
+  .hdr-actions{margin-left:0;width:100%;gap:6px}
+  .icon-btn{flex:1 1 0;min-width:0;height:36px;justify-content:center;padding:0 8px;font-size:12.5px;white-space:nowrap}
+  .icon-btn .lbl{display:inline}
+}
 .tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;padding:0 10px 0;max-width:1120px;margin:0 auto}
 .tabs::-webkit-scrollbar{display:none}
 .tab{position:relative;flex:0 0 auto;padding:9px 9px 11px;font-size:12.5px;font-weight:700;color:var(--muted);white-space:nowrap;letter-spacing:-0.03em}
