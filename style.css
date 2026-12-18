@@ -67,14 +67,18 @@ s{text-decoration-thickness:1px}
 .icon-btn svg{width:15px;height:15px}
 .icon-btn.kakao{background:#f7e34b;border-color:#f7e34b;color:#2b2405}
 .icon-btn.alt{background:var(--surface-2)}
+.icon-btn .lbl-short{display:none}
 @media(max-width:600px){
-  .hdr-top{flex-wrap:wrap;gap:8px;padding:8px 12px}
-  .brand{flex:1 1 100%;min-width:0;gap:8px}
-  .brand img{width:28px;height:28px;flex:0 0 auto}
-  .brand span{white-space:nowrap}
-  .hdr-actions{margin-left:0;width:100%;gap:6px}
-  .icon-btn{flex:1 1 0;min-width:0;height:36px;justify-content:center;padding:0 8px;font-size:12.5px;white-space:nowrap}
-  .icon-btn .lbl{display:inline}
+  .hdr-top{flex-wrap:nowrap;gap:8px;padding:7px 12px}
+  .brand{flex:0 1 auto;min-width:0;gap:7px}
+  .brand img{width:26px;height:26px;flex:0 0 auto;border-radius:6px;padding:1.5px}
+  .brand b{font-size:14px;letter-spacing:-0.035em;overflow:hidden;text-overflow:ellipsis}
+  .brand span{display:none}
+  .hdr-actions{margin-left:auto;width:auto;flex:0 0 auto;gap:5px}
+  .icon-btn{flex:0 0 auto;height:31px;padding:0 10px;gap:4px;font-size:12px;letter-spacing:-0.02em;justify-content:center;white-space:nowrap;border-radius:999px}
+  .icon-btn svg{width:13.5px;height:13.5px;flex:0 0 auto}
+  .icon-btn .lbl-full{display:none}
+  .icon-btn .lbl-short{display:inline}
 }
 .tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;padding:0 10px 0;max-width:1120px;margin:0 auto}
 .tabs::-webkit-scrollbar{display:none}
