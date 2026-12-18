@@ -1,4 +1,4 @@
-/* 휴대폰성지 메카폰 — 매장 방문 상담·개통 (app) */
+/* 휴대폰성지 메카폰 — 매장 방문 개통 (app) */
 (function(){
 'use strict';
 var D = window.STORE_DATA, C = window.STORE_CONTENT;
@@ -163,7 +163,7 @@ function defOpt(d){
 
 /* ---------- state ---------- */
 var S = { view:'home', tel:'ALL', order:'ALL', q:'', brRegion:'전체', faqCat:'전체', branchName:null,
-          devId:null, opt:null };
+          devId:null, opt:null, lastReg:null };
 var navStack = ['home'];
 
 /* ---------- views ---------- */
@@ -180,7 +180,7 @@ function show(){
   }
 }
 function syncTabs(){
-  var current = (S.view==='detail'||S.view==='checkout') ? '' : S.view;
+  var current = (S.view==='detail'||S.view==='checkout'||S.view==='done') ? '' : S.view;
   var activeBtn = null;
   $$('#tabs .tab').forEach(function(b){
     var on = !!current && b.dataset.view===current;
@@ -188,10 +188,10 @@ function syncTabs(){
     b.classList.toggle('on', on);
     if (on) activeBtn = b;
   });
-  if (activeBtn && S.view!=='detail' && S.view!=='checkout'){
+  if (activeBtn && S.view!=='detail' && S.view!=='checkout' && S.view!=='done'){
     try{ activeBtn.scrollIntoView({block:'nearest', inline:'center'}); }catch(e){}
   }
-  document.body.classList.toggle('subpage', S.view==='detail'||S.view==='checkout');
+  document.body.classList.toggle('subpage', S.view==='detail'||S.view==='checkout'||S.view==='done');
 }
 function go(view, push){
   if (S.view===view && !push) return;
@@ -200,6 +200,7 @@ function go(view, push){
   if (push!==false){ navStack.push(view); try{ history.pushState({n:navStack.length}, '', '#'+view); }catch(e){} }
   show();
   if (view==='qna') renderMyQna();
+  if (view==='orders') renderOrders();
   window.scrollTo(0,0);
 }
 window.addEventListener('popstate', function(){
@@ -407,8 +408,8 @@ function paintBranchSelection(){
   var hint = $('#mapHint');
   var b = S.branchName ? branchByName(S.branchName) : null;
   if (hint) hint.textContent = b
-    ? ('선택한 지점: ' + b.name + ' — 방문 상담 안내에 이 지점이 표시됩니다. ' + b.addr)
-    : '지도 핀 또는 아래 지점 카드를 누르면 해당 지점으로 지도가 이동합니다. 카드를 누르면 그 지점이 선택되어 방문 상담 안내에 표시됩니다.';
+    ? ('선택한 지점: ' + b.name + ' — 모델 상세의 「매장에 등록하기」에 이 지점이 자동 선택됩니다. ' + b.addr)
+    : '지도 핀 또는 아래 지점 카드를 누르면 해당 지점으로 지도가 이동합니다. 카드를 누르거나 「이 지점 선택」을 누르면 그 지점이 「매장에 등록하기」에 자동 선택됩니다.';
 }
 function focusBranch(name, pan){
   var b = branchByName(name);
@@ -531,7 +532,7 @@ function renderDetail(){
    +   '<p class="pg-foot">※ 선택약정(25% 요금할인) 개통은 보통 M+3개월(93~125일) 이후 변경 가능합니다. 통신사 정책 및 일부 특수 요금제에 따라 달라질 수 있으니 정확한 기준은 010-9977-0049 또는 통신사 고객센터에서 확인해 주세요.</p>'
    + '</div>'
    + (d.mnpOnly ? '<div class="info-note"><b>ℹ️ 번호이동(MNP) 전용 단말 안내</b><p>이 모델은 통신사 재고표에 <b>(MNP전용단말)</b>로 표기된 물량입니다. <b>번호이동</b>으로만 개통할 수 있고 <b>기기변경·신규가입으로는 개통되지 않습니다.</b> 다른 가입유형으로 구매하실 경우 담당 상담사(010-9977-0049)에게 재고를 확인해 주세요.</p></div>' : '')
-   + '<div class="notice" style="margin-top:12px"><span><b>매장 방문 개통 안내</b> — 가까운 메카폰 지점을 방문해 상담·개통하세요. <b>기기변경·번호이동 모두</b> 평일 매장 방문 시 <b>당일 개통</b>이 진행됩니다. 방문 전 010-9977-0049로 재고를 확인하시면 빠릅니다. 방문 시 신분증을 지참해 주세요.</span></div>'
+   + '<div class="notice" style="margin-top:12px"><span><b>매장 방문 개통 안내</b> — 가까운 메카폰 지점을 선택해 「매장에 등록하기」로 방문 조건을 등록한 뒤 방문하시면 선택하신 조건 그대로 상담·개통이 진행됩니다. <b>기기변경·번호이동 모두</b> 평일 매장 방문 시 <b>당일 개통</b>이 진행됩니다. 방문 전 010-9977-0049로 재고를 확인하시면 빠릅니다. 방문 시 신분증을 지참해 주세요.</span></div>'
    + (d.kids ? '<div class="kids-box"><div class="kb-head"><b>U+키즈폰 결합 조건부 추가 할인</b><span class="kb-badge">최대 +26만 원</span></div>'
    +   '<p>010 신규가입 + 청소년요금제(28군 주니어) + 공통지원금 개통 + <b>당월 내 결합 완료</b> 조건을 모두 충족하면 <b>청소년결합 +12만 원</b>, <b>키즈폰활성화 +14만 원</b>이 더해져 최대 <b>+26만 원</b> 추가 할인이 적용됩니다.</p>'
    +   '<p class="kb-foot">결합하지 않거나 MNP·기기변경으로 개통하는 경우에는 기본 지원금만 적용됩니다. (지원금 조건 D+180일 유지)</p>'
@@ -539,7 +540,7 @@ function renderDetail(){
    + '</div>'
    + '</div>'
    + '<div class="dock"><div class="p"><div class="lb">할부원금 (단말기 실구매가)</div><div class="v" id="dockPrice"></div><div class="m" id="dockMonth"></div></div>'
-   +   '<button class="btn btn-red" id="orderBtn" data-act="checkout">방문 상담 안내</button></div>';
+   +   '<button class="btn btn-red" id="orderBtn" data-act="checkout">매장에 등록하기</button></div>';
   $('#detailBody').innerHTML = body;
   paintDetail();
 }
@@ -631,7 +632,7 @@ function paintDetail(){
   if (ob){
     ob.disabled = !!q.oos;
     ob.classList.toggle('is-disabled', !!q.oos);
-    ob.textContent = q.oos ? '재고 없음 (문의 바람)' : '방문 상담 안내';
+    ob.textContent = q.oos ? '재고 없음 (문의 바람)' : '매장에 등록하기';
   }
   $('#dockPrice').textContent = q.oos ? '재고 없음 (문의 바람)' : won(q.devicePay);
   $('#dockMonth').textContent = q.oos ? '입고 시 안내' : (o.halbu==='24' ? '월 '+won(q.monthly)+' · 24개월' : '일시불 · 월 '+won(q.monthly));
@@ -708,7 +709,44 @@ function renderPlanRows(q){
   $('#sheetBody').innerHTML = html || '<p class="tiny" style="padding:16px 8px">검색 결과가 없습니다.</p>';
 }
 
-/* ---------- checkout (방문 상담 안내) ---------- */
+/* ---------- checkout (매장에 등록하기) ---------- */
+function shortBranchName(b){ return String((b && b.name)||'').replace(/^메카폰\s*/,''); }
+function branchInfoHTML(br){
+  if (!br) return '';
+  return '<div class="store-hd"><span class="rg">'+esc(br.region)+'</span><b>'+esc(br.name)+'</b>'
+    + (hasCert(br) ? '' : '<span class="store-soon">'+branchSoonBadge()+'</span>')
+    + '</div>'
+    + '<dl class="store-dl">'
+    +   '<div><dt>주소</dt><dd>'+esc(br.addr)+(br.find ? '<span class="sub">'+esc(br.find)+'</span>' : '')+'</dd></div>'
+    +   '<div><dt>영업시간</dt><dd>'+esc(br.hours)+'</dd></div>'
+    +   '<div><dt>연락처</dt><dd><a href="tel:'+telDigits(br.tel)+'">'+esc(br.tel)+'</a>'+(br.telNote ? ' <span class="sub">('+esc(br.telNote)+')</span>' : '')+'</dd></div>'
+    + '</dl>'
+    + '<div class="store-act">'
+    +   '<a class="btn btn-line" href="tel:'+telDigits(br.tel)+'"><svg><use href="#i-phone"/></svg> 전화</a>'
+    +   '<a class="btn btn-line naver" href="'+esc(br.place)+'" target="_blank" rel="noopener"><svg><use href="#i-pin"/></svg> 지도 보기</a>'
+    + '</div>';
+}
+function regBranchDetailHTML(br){
+  if (!br) return '<div class="reg-branch empty"><b>방문하실 매장을 선택해 주세요</b><span>위에서 매장을 누르면 주소·영업시간·연락처가 여기에 표시됩니다.</span></div>';
+  return '<div class="reg-branch on">'+branchInfoHTML(br)+'</div>';
+}
+function regBranchGridHTML(){
+  return C.branches.map(function(b){
+    var on = S.branchName === b.name;
+    return '<button type="button" class="reg-br'+(on?' on':'')+'" data-act="reg-branch" data-name="'+esc(b.name)+'" role="radio" aria-checked="'+(on?'true':'false')+'">'
+      + '<span class="rg">'+esc(b.region)+'</span><b>'+esc(shortBranchName(b))+'</b>'
+      + '<svg class="tick"><use href="#i-check"/></svg></button>';
+  }).join('');
+}
+function paintRegBranch(){
+  $$('#regBrGrid .reg-br').forEach(function(el){
+    var on = el.dataset.name === S.branchName;
+    el.classList.toggle('on', on);
+    el.setAttribute('aria-checked', on ? 'true' : 'false');
+  });
+  var host = $('#regBranchDetail');
+  if (host) host.innerHTML = regBranchDetailHTML(S.branchName ? branchByName(S.branchName) : null);
+}
 function renderCheckout(){
   var d = dev(S.devId), o = S.opt, q = quote(d, o);
   var col = d.colors[o.colorIdx] || d.colors[0];
@@ -728,46 +766,110 @@ function renderCheckout(){
   + '<div class="panel" style="margin-top:12px">'
   +   '<div class="sec-head" style="margin-bottom:10px"><div><h2 style="font-size:15px">선택 조건 확인</h2>'
   +     '<p>상품 상세에서 선택하신 조건입니다.</p></div></div>'
-  +   '<div class="ok-rows" style="margin-top:0">'
+  +   '<div class="ok-rows two-col" style="margin-top:0">'
   +     '<div><span>단말기</span><b>'+esc(d.name)+'</b></div>'
   +     '<div><span>통신사</span><b>'+TEL_LABEL[d.tel]+'</b></div>'
   +     '<div><span>가입유형</span><b>'+ORDER_LABEL[o.order]+'</b></div>'
   +     '<div><span>용량 · 색상</span><b>'+capLbl+' · '+esc(col?col[1]:'')+'</b></div>'
   +     '<div><span>요금제</span><b>'+esc(p[1])+' '+num(p[2])+'원</b></div>'
-  +     '<div><span>할인 방식</span><b>'+discLbl+'</b></div>'
-  +     '<div><span>할부</span><b>'+halbuLbl+'</b></div>'
+  +     '<div><span>할인 방식 · 할부</span><b>'+discLbl+' · '+halbuLbl+'</b></div>'
   +     '<div><span>할부원금</span><b>'+num(q.devicePay)+'원</b></div>'
   +     '<div><span>월 예상 납부액</span><b>'+num(q.monthly)+'원</b></div>'
   +   '</div>'
   + '</div>'
+  + '<div class="panel" id="regBranchPanel" style="margin-top:12px">'
+  +   '<div class="sec-head" style="margin-bottom:10px"><div><h2 style="font-size:15px">방문할 매장 선택</h2>'
+  +     '<p>전국 '+C.branches.length+'개 메카폰 지점 중 방문하실 매장을 선택해 주세요.</p></div></div>'
+  +   '<div class="reg-br-grid" id="regBrGrid" role="radiogroup" aria-label="방문할 매장 선택">'+regBranchGridHTML()+'</div>'
+  +   '<div id="regBranchDetail">'+regBranchDetailHTML(br)+'</div>'
+  +   '<button type="button" class="btn btn-red btn-block reg-submit" id="regSubmitBtn" data-act="store-register"><svg style="width:17px;height:17px"><use href="#i-store"/></svg> 매장 등록하기</button>'
+  +   '<p class="tiny reg-note">이름·연락처 등 개인정보는 입력받지 않으며, 선택하신 조건과 매장 정보만 접수번호와 함께 이 기기에 저장됩니다.</p>'
+  + '</div>'
   + '<div class="panel" style="margin-top:12px">'
   +   '<div class="sec-head" style="margin-bottom:8px"><div><h2 style="font-size:15px">매장 방문 안내</h2>'
-  +     '<p>'+ORDER_LABEL[o.order]+' 조건으로 매장 방문 상담·개통이 진행됩니다.</p></div></div>'
+  +     '<p>'+ORDER_LABEL[o.order]+' 조건으로 매장 방문 시 상담·개통이 진행됩니다.</p></div></div>'
   +   '<ul class="ot-list">'
   +     '<li><b>기기변경</b> — 평일 매장 방문 시 <b>당일 개통</b>이 진행됩니다.</li>'
   +     '<li><b>번호이동</b> — 평일 매장 방문 시 <b>당일 개통</b>이 진행됩니다. (신분증·새 통신사 유심 지참)</li>'
   +     '<li>방문 시 <b>신분증</b>을 지참해 주세요. 본인인증(PASS 또는 휴대폰 문자 인증)과 안면 인증이 진행됩니다.</li>'
   +   '</ul>'
   +   (d.kids ? '<p class="ot-kids">010 신규가입 + 청소년요금제 + 공통지원금 개통 + 당월 내 결합 완료 시 최대 +26만 원 추가 할인(청소년결합 +12만·키즈폰활성화 +14만)이 적용됩니다.</p>' : '')
-  +   (br
-       ? '<div class="notice" style="margin-top:10px"><span><b>선택한 지점</b> — '+esc(br.name)+' · '+esc(br.addr)+' · '+esc(br.hours)+' · '+esc(br.tel)+(br.telNote ? ' ('+esc(br.telNote)+')' : '')+'</span></div>'
-       : '<button type="button" class="btn btn-line btn-block" style="margin-top:12px" data-go="branches"><svg style="width:16px;height:16px"><use href="#i-pin"/></svg> 지점 안내 보기</button>')
   + '</div>'
-  + '<div class="panel" style="margin-top:12px">'
-  +   '<div class="sec-head" style="margin-bottom:10px"><div><h2 style="font-size:15px">상담 연결</h2>'
-  +     '<p>전화 또는 카카오톡으로 선택하신 조건을 알려 주시면 재고·가격을 확인해 드립니다.</p></div></div>'
-  +   '<div class="consult-grid">'
-  +     '<a class="btn btn-red btn-block" href="tel:01099770049" aria-label="전화 상담 010-9977-0049"><svg style="width:17px;height:17px"><use href="#i-phone"/></svg> 전화 상담 010-9977-0049</a>'
-  +     '<a class="btn btn-kakao btn-block" href="https://open.kakao.com/o/sqDB7IZi" target="_blank" rel="noopener" aria-label="카톡 상담"><svg style="width:17px;height:17px"><use href="#i-chat"/></svg> 카톡 상담</a>'
-  +   '</div>'
-  +   '<p class="tiny" style="margin:10px 2px 0">상담 시간 평일·토요일 10:00~19:00 (일·공휴일 휴무) · 지점별 운영 시간은 다를 수 있습니다.</p>'
-  + '</div>'
-  + '<div class="notice" style="margin-top:12px"><span><b>안내</b> — 홈페이지에서는 이름·연락처 등 개인정보를 입력받지 않습니다. 방문 상담·개통 시 신분증을 지참해 주세요.</span></div>'
-  + '<div class="dock" style="margin:16px -16px 0">'
-  +   '<div class="p"><div class="lb">할부원금</div><div class="v">'+num(q.devicePay)+'원</div><div class="m">월 '+num(q.monthly)+'원</div></div>'
-  +   '<a class="btn btn-red" href="tel:01099770049"><svg style="width:16px;height:16px"><use href="#i-phone"/></svg> 전화 상담</a>'
-  + '</div>';
+  + '<div class="notice" style="margin-top:12px"><span><b>안내</b> — 홈페이지에서는 이름·연락처 등 개인정보를 입력받지 않습니다. 매장에 등록하신 뒤 방문하시면 선택하신 조건으로 빠르게 상담·개통이 진행됩니다. 방문 시 신분증을 지참해 주세요.</span></div>';
   $('#checkoutBody').innerHTML = body;
+}
+function regNo(){
+  var n = new Date(), p = function(v){ return (v<10?'0':'')+v; };
+  var y = ''+n.getFullYear()+p(n.getMonth()+1)+p(n.getDate());
+  var al = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', no, t, k;
+  for (t=0;t<40;t++){
+    no = 'MP'+y+'-';
+    for (k=0;k<4;k++) no += al.charAt(Math.floor(Math.random()*al.length));
+    if (!lsGet('mp.order.'+no, null)) return no;
+  }
+  return 'MP'+y+'-'+String(Date.now()).slice(-4);
+}
+/* 개인정보 입력 없이 선택 조건 + 방문 매장만 로컬 저장소(신청/개통 조회와 같은 mp.order.* 형식)에 등록합니다. */
+function submitStoreRegister(){
+  var d = dev(S.devId), o = S.opt;
+  if (!d || !o) return;
+  var q = quote(d, o);
+  if (q.oos){ toast('재고가 없는 조합입니다. 용량·색상·가입유형을 확인해 주세요'); return; }
+  var br = S.branchName ? branchByName(S.branchName) : null;
+  if (!br){
+    toast('방문할 매장을 선택해 주세요');
+    var panel = $('#regBranchPanel');
+    if (panel) panel.scrollIntoView({behavior:'smooth', block:'center'});
+    return;
+  }
+  var now = new Date(), pad = function(n){ return (n<10?'0':'')+n; };
+  var atText = now.getFullYear()+'.'+pad(now.getMonth()+1)+'.'+pad(now.getDate())+' '+pad(now.getHours())+':'+pad(now.getMinutes());
+  var col = d.colors[o.colorIdx] || d.colors[0];
+  var capLbl = d.caps[o.capIdx][0]>=1000 ? (d.caps[o.capIdx][0]/1000)+'TB' : d.caps[o.capIdx][0]+'GB';
+  var no = regNo();
+  var rec = {
+    no:no, atText:atText, kind:'store', status:'매장 등록 완료',
+    model:d.name, tel:d.tel, order:o.order, cap:capLbl, color:col?col[1]:'',
+    plan:q.plan[1], planPrice:q.bill, disc:o.disc, halbu:o.halbu,
+    gp:q.gp, pp:q.pp, devicePay:q.devicePay, monthly:q.monthly,
+    branchName:br.name, receipt:'지점', branch:br.name
+  };
+  lsSet('mp.order.'+no, rec);
+  pushOrderIndex(no);
+  S.lastReg = rec;
+  renderDone(rec);
+  go('done');
+  toast('매장 등록 완료 · '+no);
+}
+function renderDone(r){
+  var br = branchByName(r.branchName);
+  var telName = TEL_LABEL[r.tel] || (r.tel==='LGU' ? 'LG U+' : r.tel) || '';
+  var body = ''
+  + '<div class="panel done-card">'
+  +   '<div class="done-mark"><svg><use href="#i-check"/></svg></div>'
+  +   '<h2>매장 등록이 완료되었습니다</h2>'
+  +   '<p>선택하신 조건으로 <b>'+esc(br?br.name:'')+'</b> 방문 등록이 접수되었습니다.<br>매장 방문 시 아래 접수번호를 보여 주시면 선택하신 조건을 바로 확인할 수 있습니다.</p>'
+  +   '<div class="order-no"><span>접수번호</span><b>'+esc(r.no)+'</b></div>'
+  +   '<div class="ok-rows">'
+  +     '<div><span>단말기</span><b>'+esc(r.model)+' · '+esc(r.cap)+(r.color?' · '+esc(r.color):'')+'</b></div>'
+  +     '<div><span>통신사 · 가입유형</span><b>'+esc(telName)+' · '+esc(ORDER_LABEL[r.order]||r.order)+'</b></div>'
+  +     '<div><span>요금제</span><b>'+esc(r.plan)+' '+num(r.planPrice)+'원</b></div>'
+  +     '<div><span>할인 방식 · 할부</span><b>'+(r.disc==='public'?'공통지원금':'선택약정 25%')+' · '+(r.halbu==='24'?'24개월 할부':'일시불')+'</b></div>'
+  +     '<div><span>할부원금</span><b>'+num(r.devicePay)+'원</b></div>'
+  +     '<div><span>월 예상 납부액</span><b>'+num(r.monthly)+'원</b></div>'
+  +   '</div>'
+  + '</div>'
+  + (br ? '<div class="panel store-card" style="margin-top:12px">'
+        + '<div class="sec-head" style="margin-bottom:10px"><div><h2 style="font-size:15px">선택한 매장</h2>'
+        + '<p>방문하실 매장 정보입니다.</p></div></div>'
+        + branchInfoHTML(br)
+        + '</div>' : '')
+  + '<div style="display:grid;gap:8px;margin-top:14px">'
+  +   '<button type="button" class="btn btn-red btn-block" data-act="track-now"><svg style="width:17px;height:17px"><use href="#i-search"/></svg> 신청/개통 조회에서 확인</button>'
+  +   '<button type="button" class="btn btn-line btn-block" data-go="home">홈으로</button>'
+  + '</div>'
+  + '<div class="notice" style="margin-top:16px"><span><b>안내</b> — 매장 등록 내역은 이 브라우저에 저장되며, 「신청/개통 조회」의 최근 신청에서 다시 확인하실 수 있습니다. 실제 재고·가격은 매장 사정에 따라 달라질 수 있으니 방문 전 매장으로 전화 확인하시면 좋습니다. 방문 시 신분증을 지참해 주세요.</span></div>';
+  $('#doneBody').innerHTML = body;
 }
 
 function digits(s){ return String(s||'').replace(/\D/g,''); }
@@ -797,9 +899,15 @@ function trackErrShow(msg){
 }
 function trackOrder(no){
   no = String(no||'').trim().toUpperCase();
+  if (!no){ trackErrShow('신청번호를 입력해 주세요.'); return; }
+  var localRec = lsGet('mp.order.'+no, null);
+  if (localRec && localRec.kind === 'store'){
+    $('#trackErr').classList.remove('show');
+    renderStoreTrack(localRec);
+    return;
+  }
   var phEl = $('#trackPhone');
   var ph = phoneDigits(phEl ? phEl.value : '').slice(-4);
-  if (!no){ trackErrShow('신청번호를 입력해 주세요.'); return; }
   if (ph.length < 4){ trackErrShow('연락처 뒤 4자리를 입력해 주세요.'); return; }
   $('#trackErr').classList.remove('show');
   $('#trackResult').classList.add('hide');
@@ -810,6 +918,28 @@ function trackOrder(no){
     if (!res || !res.ok){ trackErrShow((res && res.error) || '신청 내역을 찾을 수 없습니다.'); return; }
     renderTrack(res.order);
   });
+}
+function renderStoreTrack(r){
+  var host = $('#trackResult');
+  host.classList.remove('hide');
+  var br = branchByName(r.branchName);
+  var telName = TEL_LABEL[r.tel] || (r.tel==='LGU' ? 'LG U+' : r.tel) || '';
+  host.innerHTML = '<div class="panel">'
+    + '<div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap">'
+    +   '<b class="mono" style="font-size:16px">'+esc(r.no)+'</b>'
+    +   '<span class="st" style="font-size:11px;font-weight:800;color:var(--brand-deep);background:var(--brand-soft);border-radius:999px;padding:3px 8px">'+esc(r.status||'매장 등록 완료')+'</span>'
+    +   '<span class="tiny" style="margin-left:auto">'+esc(r.atText||'')+'</span>'
+    + '</div>'
+    + '<div class="ok-rows" style="margin-top:14px">'
+    +   '<div><span>단말기</span><b>'+esc(r.model)+' '+esc(r.cap)+(r.color?' · '+esc(r.color):'')+'</b></div>'
+    +   '<div><span>가입 조건</span><b>'+esc(telName)+' · '+esc(ORDER_LABEL[r.order]||r.order)+'</b></div>'
+    +   '<div><span>요금제</span><b>'+esc(r.plan)+' '+num(r.planPrice)+'원</b></div>'
+    +   '<div><span>할부원금</span><b>'+num(r.devicePay)+'원</b></div>'
+    +   '<div><span>월 예상 납부액</span><b>'+num(r.monthly)+'원</b></div>'
+    + '</div>'
+    + (br ? '<div class="store-inline">'+branchInfoHTML(br)+'</div>' : '')
+    + '<p class="tiny" style="margin:12px 0 0">매장 등록 내역은 이 브라우저에 저장됩니다. 매장 방문 시 접수번호를 보여 주시면 선택하신 조건을 바로 확인할 수 있습니다. 자세한 상담은 010-9977-0049로 연락 주세요.</p>'
+    + '</div>';
 }
 function renderTrack(r){
   var host = $('#trackResult');
@@ -960,13 +1090,16 @@ document.addEventListener('click', function(e){
     if (!_br) return;
     S.branchName = _br.name;
     paintBranchSelection();
-    toast(_br.name + '을(를) 방문 지점으로 선택했습니다. 모델을 고른 뒤 「방문 상담 안내」에서 확인하세요.');
+    toast(_br.name + '을(를) 방문 매장으로 선택했습니다. 모델을 고른 뒤 「매장에 등록하기」에서 확인하세요.');
     if (S.view !== 'home') go('home');
     var _sec = document.getElementById('sec-list');
     if (_sec) _sec.scrollIntoView({behavior:'smooth', block:'start'});
     return;
   }
-  if (act==='track-order'){ var _no = t.dataset.no; $('#trackNo').value = _no; var _rec = lsGet('mp.order.'+_no, null); if (_rec && $('#trackPhone') && !$('#trackPhone').value) $('#trackPhone').value = phoneDigits(_rec.phone).slice(-4); trackOrder(_no); return; }
+  if (act==='reg-branch'){ S.branchName = t.dataset.name; paintRegBranch(); return; }
+  if (act==='store-register'){ submitStoreRegister(); return; }
+  if (act==='track-now'){ var _rg = S.lastReg ? S.lastReg.no : ''; go('orders'); if ($('#trackNo') && _rg) $('#trackNo').value = _rg; if (_rg) trackOrder(_rg); return; }
+  if (act==='track-order'){ var _no = t.dataset.no; var _rec = lsGet('mp.order.'+_no, null); $('#trackNo').value = _no; if (_rec && _rec.kind!=='store' && $('#trackPhone') && !$('#trackPhone').value) $('#trackPhone').value = phoneDigits(_rec.phone).slice(-4); trackOrder(_no); return; }
   if (t.dataset.go){ go(t.dataset.go); return; }
   if (t.dataset.modal){ openModal(t.dataset.modal); return; }
   if (t.dataset.scroll){ var el = document.getElementById(t.dataset.scroll); if (el) el.scrollIntoView({behavior:'smooth', block:'start'}); return; }
