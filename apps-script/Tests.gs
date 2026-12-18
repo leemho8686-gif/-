@@ -44,7 +44,8 @@ function crmSelfCheck() {
   if (!baseOk) out.push('  실제: ' + hd.slice(0, HD.length).join(' | '));
 
   var extOk = s.getMaxColumns() >= need && String(hd[HD.length] || '') === XH[0];
-  out.push('CRM 헤더(26~29): ' + (extOk ? '✅' : '⬜ 아직 없음 — list/update 첫 호출 때 자동 생성'));
+  for (i = 1; extOk && i < XH.length; i++) if (String(hd[HD.length + i] || '') !== XH[i]) extOk = false;
+  out.push('CRM 헤더(26~30): ' + (extOk ? '✅' : '⬜ 아직 없음 — list/update 첫 호출 때 자동 생성'));
 
   try {
     var list = all_(s), z = sum_(list, dstr_(new Date()), Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM'));

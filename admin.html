@@ -350,7 +350,7 @@ td .sub{display:block;font-size:11px;color:var(--dim);font-weight:600;white-spac
         <select class="f" id="fBranch" aria-label="지점"><option value="ALL">전체 지점</option></select>
         <div class="search">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
-          <input id="fQ" type="search" placeholder="주문번호·고객명·연락처 검색" autocomplete="off">
+          <input id="fQ" type="search" placeholder="주문번호·고객명·연락처·매장 검색" autocomplete="off">
         </div>
         <button class="btn" id="btnReset" style="height:36px">초기화</button>
       </div>
@@ -578,7 +578,7 @@ var CRM = (function () {
       if (f.status && f.status !== 'ALL' && stepOf(o) !== f.status) return false;
       if (f.branch && f.branch !== 'ALL' && (o.branch || '') !== f.branch) return false;
       if (q) {
-        var hay = (o.no + ' ' + o.name + ' ' + o.model + ' ' + (o.plan || '')).toLowerCase();
+        var hay = (o.no + ' ' + o.name + ' ' + o.model + ' ' + (o.plan || '') + ' ' + (o.kind || '')).toLowerCase();
         var hit = hay.indexOf(q) >= 0 || (qd.length >= 3 && onlyDigits(o.phone).indexOf(qd) >= 0);
         if (!hit) return false;
       }
@@ -772,6 +772,9 @@ var CRM = (function () {
     x.date = x.date || String(x.atRaw || '').slice(0, 10) || (x.atMs ? todayStr(new Date(x.atMs)) : '');
     x.atMs = x.atMs || parseAt(x.at || x.atRaw);
     if (!x.phone) x.phone = '';
+    if (!x.name) x.name = '';
+    if (!x.kind) x.kind = '';
+    x.isStore = (x.kind === '매장 등록' || x.kind === '매장등록' || x.isStore === true);
     x.tel = TEL_LABELS[telCodeOf(x)] || x.tel || '';
     x.statusGroup = stepOf(x);
     return x;
@@ -801,7 +804,7 @@ var CRM = (function () {
   /* ───────── HTML 조각 ───────── */
   function kpiHTML(s) {
     return '' +
-      '<div class="kpi"><div class="k">전체 주문</div><div class="v">' + num(s.total) + '<em>건</em></div><div class="s">누적 접수</div></div>' +
+      '<div class="kpi"><div class="k">전체 접수</div><div class="v">' + num(s.total) + '<em>건</em></div><div class="s">주문 · 매장 등록 누적</div></div>' +
       '<div class="kpi today"><div class="k">오늘 접수</div><div class="v">' + num(s.today) + '<em>건</em></div><div class="s">' + state.today + '</div></div>' +
       '<div class="kpi"><div class="k">이번 달</div><div class="v">' + num(s.month) + '<em>건</em></div><div class="s">' + state.month.replace('-', '.') + '</div></div>' +
       '<div class="kpi"><div class="k">진행 중</div><div class="v">' + num(s.open) + '<em>건</em></div><div class="s">접수 ' + num(s.byStatus['접수']) + ' · 개통중 ' + num(s.byStatus['개통중']) + '</div></div>' +
@@ -821,7 +824,7 @@ var CRM = (function () {
       return '<tr data-no="' + esc(o.no) + '" tabindex="0">' +
         '<td class="c-at"><b>' + esc(shortAt(o)) + '</b>' + (o.statusAt ? '<span class="sub">변경 ' + esc(o.statusAt.slice(5)) + '</span>' : '') + '</td>' +
         '<td class="c-no mono">' + esc(o.no) + '</td>' +
-        '<td><b>' + esc(o.name) + '</b><span class="sub">' + esc(dashPhone(o.phone)) + '</span></td>' +
+        '<td>' + (o.isStore ? '<b>매장 등록</b><span class="sub">개인정보 없음</span>' : '<b>' + esc(o.name) + '</b><span class="sub">' + esc(dashPhone(o.phone)) + '</span>') + '</td>' +
         '<td><b>' + esc(o.model) + '</b><span class="sub">' + esc([o.cap, o.color].filter(Boolean).join(' · ')) + '</span></td>' +
         '<td><span class="tag">' + esc(o.tel) + '</span> ' + esc(o.order) + '<span class="sub">' + esc(o.plan) + '</span></td>' +
         '<td class="c-amt"><b>' + num(o.devicePay) + '원</b><span class="sub">월 ' + num(o.monthly) + '원</span></td>' +
@@ -833,9 +836,9 @@ var CRM = (function () {
 
   function cardsHTML(rows) {
     return rows.map(function (o) {
-      return '<li data-no="' + esc(o.no) + '" tabindex="0" role="button" aria-label="' + esc(o.no + ' ' + o.name) + '">' +
+      return '<li data-no="' + esc(o.no) + '" tabindex="0" role="button" aria-label="' + esc(o.no + ' ' + (o.name || (o.isStore ? '매장 등록' : ''))) + '">' +
         '<div class="ch"><span class="no mono">' + esc(o.no) + '</span>' + badgeHTML(o) + '</div>' +
-        '<div class="nm">' + esc(o.name) + ' <span style="font-size:12px;color:var(--muted);font-weight:600">' + esc(dashPhone(o.phone)) + '</span></div>' +
+        '<div class="nm">' + (o.isStore ? '매장 등록 <span style="font-size:12px;color:var(--muted);font-weight:600">개인정보 없음</span>' : esc(o.name) + ' <span style="font-size:12px;color:var(--muted);font-weight:600">' + esc(dashPhone(o.phone)) + '</span>') + '</div>' +
         '<div class="md">' + esc(o.model) + ' ' + esc(o.cap) + ' · ' + esc(o.tel) + ' ' + esc(o.order) + '</div>' +
         '<div class="ft"><span>' + esc(shortAt(o)) + '</span><span>·</span><span>' + esc(o.receipt || '') + '</span><b>' + num(o.devicePay) + '원</b></div>' +
         '</li>';
@@ -878,6 +881,7 @@ var CRM = (function () {
       '상담지점': esc(o.branch || ''),
       '인터넷+TV': esc(o.internet || '미신청'),
       '생년월일': esc(o.birth || ''),
+      '구분': esc(o.kind || '주문'),
       '최종 수정': esc(o.updatedAt || '')
     };
     var info = Object.keys(props).map(function (k) { return kvHTML(k, props[k]); }).join('');
@@ -893,8 +897,9 @@ var CRM = (function () {
       '<div class="dw-body">' +
         '<section class="dw-sec">' +
           '<h4>고객</h4>' +
-          kvHTML('이름', o.name) +
-          kvHTML('연락처', dashPhone(o.phone), '<a href="tel:' + esc(onlyDigits(o.phone)) + '">' + esc(dashPhone(o.phone)) + '</a>') +
+          (o.isStore
+            ? '<p class="hint">매장 등록 건 — 이름·연락처·생년월일 등 개인정보 없이 접수되었습니다.</p>'
+            : kvHTML('이름', o.name) + kvHTML('연락처', dashPhone(o.phone), '<a href="tel:' + esc(onlyDigits(o.phone)) + '">' + esc(dashPhone(o.phone)) + '</a>')) +
           kvHTML('수령방법', o.receipt) +
           kvHTML('상담지점', o.branch) +
         '</section>' +
@@ -1490,10 +1495,10 @@ var CRM = (function () {
   }
   function buildCsv(rows) {
     var head = ['주문번호', '접수일시', '상태', '이름', '연락처', '생년월일', '통신사', '가입유형', '모델', '용량', '색상',
-                '요금제', '월정액', '할부원금', '월납부', '수령방법', '상담지점', '취소사유', '개통메모', '최종수정'];
+                '요금제', '월정액', '할부원금', '월납부', '수령방법', '상담지점', '취소사유', '개통메모', '최종수정', '구분'];
     var body = rows.map(function (o) {
       return [o.no, o.at, o.status, o.name, dashPhone(o.phone), o.birth, o.tel, o.order, o.model, o.cap, o.color,
-              o.plan, o.planPrice, o.devicePay, o.monthly, o.receipt, o.branch, o.cancelReason, o.openMemo, o.updatedAt]
+              o.plan, o.planPrice, o.devicePay, o.monthly, o.receipt, o.branch, o.cancelReason, o.openMemo, o.updatedAt, o.kind || '주문']
         .map(csvCell).join(',');
     });
     return '\ufeff' + [head.join(',')].concat(body).join('\r\n');

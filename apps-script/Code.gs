@@ -14,6 +14,7 @@
  *    - action=qnaTrack   : 고객 1:1 문의 조회 (문의번호 + 연락처 뒤 4자리)
  *    - action=qnaList    : 관리자 키 검증 후 1:1 문의 목록 + 요약
  *    - action=qnaUpdate  : 관리자 키 검증 후 문의 상태·답변·내부메모 저장
+ *    - action=storeRegister : 「매장에 등록하기」 접수 (개인정보 없이 매장·단말기·조건만 접수, 키 불필요)
  *
  * 3. 스크립트 속성(프로젝트 설정 → 스크립트 속성) — 최초 1회
  *    - SHEET_ID    : 주문 시트 ID (없으면 첫 주문 접수 때 자동 생성)
@@ -25,7 +26,7 @@
  * ─────────────────────────────────────────────────────────────
  */
 
-var V = '2026-12-16-crm2';
+var V = '2026-12-19-store1';
 
 /* ---------- 설정 ---------- */
 var SN = '주문';                 // 주문 시트 이름
@@ -45,9 +46,11 @@ var HD = ['접수시각', '주문번호', '상태', '상태변경', '이름', '�
           '색상', '가입유형', '요금제', '월정액', '할인방식', '할부', '공통지원금', '메카폰할인', '할부원금',
           '월납부', '수령방법', '상담지점', '인터넷', '유입', '메모'];
 
-/* ---------- 쇼핑몰 CRM 확장 컬럼 (26~29번, 기존 기능에 영향 없음) ---------- */
-var XH = ['취소사유', '개통·배송메모', '연락이력', '최종수정'];
-var XC_CANCEL = 26, XC_MEMO = 27, XC_LOG = 28, XC_UPD = 29;
+/* ---------- 쇼핑몰 CRM 확장 컬럼 (26~30번, 기존 기능에 영향 없음) ---------- */
+var XH = ['취소사유', '개통·배송메모', '연락이력', '최종수정', '구분'];
+var XC_CANCEL = 26, XC_MEMO = 27, XC_LOG = 28, XC_UPD = 29, XC_KIND = 30;
+/* 구분 값 — 매장에 등록하기(개인정보 없음)로 접수된 건 */
+var KIND_STORE = '매장 등록';
 
 /* 기존 고객 화면 기준 상태값 */
 var ST = ['접수 완료', '상담 중', '개통 진행', '발송 완료', '개통 완료', '취소'];
@@ -87,7 +90,8 @@ function out_(e) {
     else if (a == 'qnaTrack') r = qnaTrk_(p);
     else if (a == 'qnaList') r = qnaLst_(p);
     else if (a == 'qnaUpdate') r = qnaUpd_(p);
-    else if (a == 'ping') r = {ok: true, v: V, svc: 'phonely-order', crm: 1, qna: 1};
+    else if (a == 'storeRegister' || a == 'store' || a == 'storeCreate') r = srCrt_(p);
+    else if (a == 'ping') r = {ok: true, v: V, svc: 'phonely-order', crm: 1, qna: 1, store: 1};
     else r = {ok: false, error: 'unknown action'};
   } catch (err) {
     r = {ok: false, error: String(err && err.message ? err.message : err)};
@@ -136,7 +140,7 @@ function shOpen_() {
   return s || null;
 }
 
-/** 26~29번 확장 컬럼을 준비하고, 실제로 읽어야 할 컬럼 수를 돌려준다. */
+/** 26~30번 확장 컬럼을 준비하고, 실제로 읽어야 할 컬럼 수를 돌려준다. */
 function ensureCols_(s) {
   var need = HD.length + XH.length;
   try {
@@ -145,9 +149,12 @@ function ensureCols_(s) {
   var nc = Math.min(s.getMaxColumns(), need);
   if (nc > HD.length) {
     try {
-      var hx = s.getRange(1, HD.length + 1, 1, Math.min(XH.length, nc - HD.length)).getValues()[0];
-      if (String(hx[0] || '') !== XH[0]) {
-        s.getRange(1, HD.length + 1, 1, XH.length).setValues([XH])
+      var n = Math.min(XH.length, nc - HD.length);
+      var hx = s.getRange(1, HD.length + 1, 1, n).getValues()[0];
+      var bad = false, i;
+      for (i = 0; i < n; i++) { if (String(hx[i] || '') !== XH[i]) { bad = true; break; } }
+      if (bad) {
+        s.getRange(1, HD.length + 1, 1, n).setValues([XH.slice(0, n)])
           .setFontWeight('bold').setBackground('#111').setFontColor('#fff');
       }
     } catch (e) {}
@@ -181,7 +188,7 @@ function mn_(v) {
 }
 function tl_(t) { return ({SKT: 'SKT', KT: 'KT', LGU: 'LG U+'})[t] || t; }
 function ol_(o) { return ({NEW: '신규가입', PORT: '번호이동', UPGRADE: '기기변경'})[o] || o; }
-function dl_(d) { return d == 'select' ? '선택약정' : '공통지원금'; }
+function dl_(d) { return (d == 'select' || d == 'selective') ? '선택약정' : '공통지원금'; }
 function hl_(h) { return h == '24' ? '24개월' : '일시불'; }
 
 /** 관리자 입력용 텍스트: 제어문자 제거, 수식 삽입(= + - @) 방지, 길이 제한 */
@@ -321,6 +328,49 @@ function ml_(s, no, ts, nm, ph, tl, md, cp, co, ol, pl, pp, dp, mp, dl, hl, rc, 
 }
 
 /* ============================================================
+ * 매장에 등록하기 — 개인정보 없이 매장·조건만 접수 (storeRegister)
+ *   받는 값: 모델·통신사·가입유형·용량·색상·요금제·할인방식·할부·할부원금·월 예상 납부액·매장명
+ *   이름·연락처·생년월일은 받지도 저장하지도 않는다.
+ * ============================================================ */
+function srCrt_(p) {
+  var d;
+  try { d = p.data ? JSON.parse(p.data) : p; } catch (e) { return {ok: false, error: '요청 형식이 올바르지 않습니다'}; }
+  d = d || {};
+  var md = cl_(d.model, 80), tl = cl_(d.tel, 10).toUpperCase(), od = cl_(d.order, 10).toUpperCase(),
+      br = cl_(d.branch || d.branchName, 40);
+  if (!md) return {ok: false, error: '상품 정보가 없습니다'};
+  if (['SKT', 'KT', 'LGU'].indexOf(tl) < 0) return {ok: false, error: '통신사를 확인해 주세요'};
+  if (['NEW', 'PORT', 'UPGRADE'].indexOf(od) < 0) return {ok: false, error: '가입유형을 확인해 주세요'};
+  if (!br) return {ok: false, error: '방문할 매장을 확인해 주세요'};
+
+  var cap = cl_(d.cap, 12), color = cl_(d.color, 30), plan = cl_(d.plan, 60),
+      disc = dl_(d.disc), halbu = hl_(d.halbu),
+      gp = nm_(d.gp), pp = nm_(d.pp), devicePay = nm_(d.devicePay), planPrice = nm_(d.planPrice), monthly = nm_(d.monthly);
+
+  var cs = CacheService.getScriptCache();
+  /* 같은 조건·매장을 짧은 시간에 두 번 누르면 같은 접수번호를 돌려준다 */
+  var sig = hs_([br, md, tl, od, cap, color, plan, disc, halbu, devicePay, monthly].join('|')), dk = 's:' + sig;
+  var dup = cs.get(dk);
+  if (dup) return {ok: true, no: dup, at: cs.get('sa:' + dup) || '', dup: true};
+
+  var rk = 'sr';
+  if (Number(cs.get(rk) || 0) >= 120) return {ok: false, error: '접수가 잠시 몰렸습니다. 잠시 후 다시 시도하시거나 010-9977-0049으로 연락 주세요'};
+  cs.put(rk, String(Number(cs.get(rk) || 0) + 1), 600);
+
+  var s = sh_(), nw = new Date(), ts = Utilities.formatDate(nw, 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss'),
+      no = mk_(s, nw);
+
+  s.appendRow([ts, no, '접수 완료', '', '', '', '', tl, md, cap, color, ol_(od),
+    plan, planPrice, disc, halbu, gp, pp, devicePay, monthly, '매장 등록', br, '',
+    cl_(d.ref, 100), cl_(d.devId, 20) + '/' + cl_(d.modelId, 40), '', '', '', '', KIND_STORE]);
+
+  var at = Utilities.formatDate(nw, 'Asia/Seoul', 'MM.dd HH:mm');
+  cs.put(dk, no, 60); cs.put('sa:' + no, at, 21600);
+  try { s.getRange(s.getLastRow(), 1, 1, HD.length).setBackground('#fff7e6'); } catch (e) {}
+  return {ok: true, no: no, at: Utilities.formatDate(nw, 'Asia/Seoul', 'yyyy.MM.dd HH:mm')};
+}
+
+/* ============================================================
  * 주문 조회 (기존 고객용 — 응답 구조 유지)
  * ============================================================ */
 function trk_(p) {
@@ -389,7 +439,9 @@ function row_(r, idx) {
     cancelReason: String(r[25] == null ? '' : r[25]),
     openMemo: String(r[26] == null ? '' : r[26]),
     contactLog: String(r[27] == null ? '' : r[27]),
-    updatedAt: fd_(r[28])
+    updatedAt: fd_(r[28]),
+    kind: String(r[29] == null ? '' : r[29]),
+    isStore: String(r[29] == null ? '' : r[29]) === KIND_STORE
   };
 }
 

@@ -783,7 +783,7 @@ function renderCheckout(){
   +   '<div class="reg-br-grid" id="regBrGrid" role="radiogroup" aria-label="방문할 매장 선택">'+regBranchGridHTML()+'</div>'
   +   '<div id="regBranchDetail">'+regBranchDetailHTML(br)+'</div>'
   +   '<button type="button" class="btn btn-red btn-block reg-submit" id="regSubmitBtn" data-act="store-register"><svg style="width:17px;height:17px"><use href="#i-store"/></svg> 매장 등록하기</button>'
-  +   '<p class="tiny reg-note">이름·연락처 등 개인정보는 입력받지 않으며, 선택하신 조건과 매장 정보만 접수번호와 함께 이 기기에 저장됩니다.</p>'
+  +   '<p class="tiny reg-note">이름·연락처 등 개인정보는 입력받지 않으며, 선택하신 조건과 방문 매장만 접수되어 접수번호가 발급됩니다. 등록 내역은 이 기기에도 저장됩니다.</p>'
   + '</div>'
   + '<div class="panel" style="margin-top:12px">'
   +   '<div class="sec-head" style="margin-bottom:8px"><div><h2 style="font-size:15px">매장 방문 안내</h2>'
@@ -809,8 +809,11 @@ function regNo(){
   }
   return 'MP'+y+'-'+String(Date.now()).slice(-4);
 }
-/* 개인정보 입력 없이 선택 조건 + 방문 매장만 로컬 저장소(신청/개통 조회와 같은 mp.order.* 형식)에 등록합니다. */
+var regBusy = false;
+/* 개인정보 입력 없이 선택 조건 + 방문 매장을 쇼핑몰 CRM(storeRegister)으로 접수하고,
+   신청/개통 조회 호환을 위해 같은 접수번호로 이 기기에도 저장합니다. */
 function submitStoreRegister(){
+  if (regBusy) return;
   var d = dev(S.devId), o = S.opt;
   if (!d || !o) return;
   var q = quote(d, o);
@@ -822,24 +825,42 @@ function submitStoreRegister(){
     if (panel) panel.scrollIntoView({behavior:'smooth', block:'center'});
     return;
   }
-  var now = new Date(), pad = function(n){ return (n<10?'0':'')+n; };
-  var atText = now.getFullYear()+'.'+pad(now.getMonth()+1)+'.'+pad(now.getDate())+' '+pad(now.getHours())+':'+pad(now.getMinutes());
   var col = d.colors[o.colorIdx] || d.colors[0];
   var capLbl = d.caps[o.capIdx][0]>=1000 ? (d.caps[o.capIdx][0]/1000)+'TB' : d.caps[o.capIdx][0]+'GB';
-  var no = regNo();
-  var rec = {
-    no:no, atText:atText, kind:'store', status:'매장 등록 완료',
-    model:d.name, tel:d.tel, order:o.order, cap:capLbl, color:col?col[1]:'',
+  var payload = {
+    model:d.name, devId:d.id, tel:(d.tel==='LGU+'?'LGU':d.tel), order:o.order, cap:capLbl, color:col?col[1]:'',
     plan:q.plan[1], planPrice:q.bill, disc:o.disc, halbu:o.halbu,
     gp:q.gp, pp:q.pp, devicePay:q.devicePay, monthly:q.monthly,
-    branchName:br.name, receipt:'지점', branch:br.name
+    receipt:'매장 등록', branch:br.name, branchName:br.name, ref:(document.referrer||'').slice(0,100)
   };
-  lsSet('mp.order.'+no, rec);
-  pushOrderIndex(no);
-  S.lastReg = rec;
-  renderDone(rec);
-  go('done');
-  toast('매장 등록 완료 · '+no);
+  var btn = $('#regSubmitBtn');
+  var oldHtml = btn ? btn.innerHTML : '';
+  regBusy = true;
+  if (btn){ btn.disabled = true; btn.textContent = '등록 중…'; }
+  apiCall('storeRegister', {data: JSON.stringify(payload)}, function(res){
+    regBusy = false;
+    if (btn){ btn.disabled = false; btn.innerHTML = oldHtml; }
+    if (!res || !res.ok){
+      toast((res && res.error) || '매장 등록을 접수하지 못했습니다. 잠시 후 다시 시도하시거나 010-9977-0049로 연락 주세요.');
+      return;
+    }
+    var now = new Date(), pad = function(n){ return (n<10?'0':'')+n; };
+    var atText = res.at || (now.getFullYear()+'.'+pad(now.getMonth()+1)+'.'+pad(now.getDate())+' '+pad(now.getHours())+':'+pad(now.getMinutes()));
+    var no = res.no;
+    var rec = {
+      no:no, atText:atText, kind:'store', status:'매장 등록 완료',
+      model:d.name, tel:d.tel, order:o.order, cap:capLbl, color:col?col[1]:'',
+      plan:q.plan[1], planPrice:q.bill, disc:o.disc, halbu:o.halbu,
+      gp:q.gp, pp:q.pp, devicePay:q.devicePay, monthly:q.monthly,
+      branchName:br.name, receipt:'지점', branch:br.name
+    };
+    lsSet('mp.order.'+no, rec);
+    pushOrderIndex(no);
+    S.lastReg = rec;
+    renderDone(rec);
+    go('done');
+    toast('매장 등록 완료 · '+no);
+  });
 }
 function renderDone(r){
   var br = branchByName(r.branchName);
@@ -868,7 +889,7 @@ function renderDone(r){
   +   '<button type="button" class="btn btn-red btn-block" data-act="track-now"><svg style="width:17px;height:17px"><use href="#i-search"/></svg> 신청/개통 조회에서 확인</button>'
   +   '<button type="button" class="btn btn-line btn-block" data-go="home">홈으로</button>'
   + '</div>'
-  + '<div class="notice" style="margin-top:16px"><span><b>안내</b> — 매장 등록 내역은 이 브라우저에 저장되며, 「신청/개통 조회」의 최근 신청에서 다시 확인하실 수 있습니다. 실제 재고·가격은 매장 사정에 따라 달라질 수 있으니 방문 전 매장으로 전화 확인하시면 좋습니다. 방문 시 신분증을 지참해 주세요.</span></div>';
+  + '<div class="notice" style="margin-top:16px"><span><b>안내</b> — 매장 등록 내역은 선택하신 매장으로 전달되며, 이 브라우저에도 저장되어 「신청/개통 조회」의 최근 신청에서 다시 확인하실 수 있습니다. 실제 재고·가격은 매장 사정에 따라 달라질 수 있으니 방문 전 매장으로 전화 확인하시면 좋습니다. 방문 시 신분증을 지참해 주세요.</span></div>';
   $('#doneBody').innerHTML = body;
 }
 
@@ -938,7 +959,7 @@ function renderStoreTrack(r){
     +   '<div><span>월 예상 납부액</span><b>'+num(r.monthly)+'원</b></div>'
     + '</div>'
     + (br ? '<div class="store-inline">'+branchInfoHTML(br)+'</div>' : '')
-    + '<p class="tiny" style="margin:12px 0 0">매장 등록 내역은 이 브라우저에 저장됩니다. 매장 방문 시 접수번호를 보여 주시면 선택하신 조건을 바로 확인할 수 있습니다. 자세한 상담은 010-9977-0049로 연락 주세요.</p>'
+    + '<p class="tiny" style="margin:12px 0 0">매장 등록 내역은 선택하신 매장으로 접수되었으며 이 브라우저에도 저장됩니다. 매장 방문 시 접수번호를 보여 주시면 선택하신 조건을 바로 확인할 수 있습니다. 자세한 상담은 010-9977-0049로 연락 주세요.</p>'
     + '</div>';
 }
 function renderTrack(r){

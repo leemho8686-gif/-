@@ -80,10 +80,13 @@ admin.html              ← 쇼핑몰 CRM 관리자 화면 (저장소 루트, /a
 | `qnaTrack` | 고객 문의 조회 | `id`, `phone`(뒤 4자리) | `{ok, inq:{id, at, status, name(마스킹), text, secret, answer, answerAt}}` |
 | `qnaList` | 쇼핑몰 CRM 문의 목록 | `key`, (선택) `from`,`to`,`status`,`q`,`limit`,`offset` | `{ok, total, matched, count, hasMore, summary, inquiries:[…]}` |
 | `qnaUpdate` | 쇼핑몰 CRM 답변·상태 | `key`, `id`, `status`, `answer`, `memo`, `by` | `{ok, changed:[…], message, at, inq:{…}}` |
-| `ping` | 연결 확인 | – | `{ok, v, svc:"phonely-order", crm:1, qna:1}` |
+| `storeRegister` (`store` 동일) | 「매장에 등록하기」 접수 — 개인정보 없음 | `data` = `{model, devId, tel, order, cap, color, plan, planPrice, disc, halbu, gp, pp, devicePay, monthly, branch, ref}` JSON 문자열 | `{ok, no, at}` / 같은 조건 60초 내 재요청 시 `{ok, no, at, dup:true}` |
+| `ping` | 연결 확인 | – | `{ok, v, svc:"phonely-order", crm:1, qna:1, store:1}` |
 
 ### `list` 주문 객체 필드
-`no, at, atRaw, atMs, date, status, statusGroup, statusAt, name, phone, birth, tel, telCode, model, cap, color, order, plan, planPrice, disc, halbu, gp, pp, devicePay, monthly, receipt, branch, internet, ref, memo, cancelReason, openMemo, contactLog, updatedAt, row`
+`no, at, atRaw, atMs, date, status, statusGroup, statusAt, name, phone, birth, tel, telCode, model, cap, color, order, plan, planPrice, disc, halbu, gp, pp, devicePay, monthly, receipt, branch, internet, ref, memo, cancelReason, openMemo, contactLog, updatedAt, kind, isStore, row`
+
+- `storeRegister` 로 들어온 건은 `kind:"매장 등록"`, `isStore:true` 이고 이름·연락처·생년월일이 빈 값입니다. 상태 변경(`update`)·목록·집계는 일반 주문과 동일하게 동작합니다.
 
 `summary` = `{total, today, month, amount, monthAmount, todayAmount, monthly, byStatus:{접수,개통중,개통완료,취소}, open, done, canceled}` — `amount`는 **취소 제외 할부원금 합계**입니다.
 
@@ -117,7 +120,7 @@ admin.html              ← 쇼핑몰 CRM 관리자 화면 (저장소 루트, /a
 
 ## 5. 시트 구조
 
-**1~25번 컬럼은 기존과 완전히 동일**합니다(순서·형식·의미 변경 없음). 쇼핑몰 CRM용 4개 컬럼이 뒤에 추가됩니다.
+**1~25번 컬럼은 기존과 완전히 동일**합니다(순서·형식·의미 변경 없음). 쇼핑몰 CRM용 5개 컬럼이 뒤에 추가됩니다.
 
 | # | 컬럼 | # | 컬럼 | # | 컬럼 |
 |---|---|---|---|---|---|
@@ -132,8 +135,9 @@ admin.html              ← 쇼핑몰 CRM 관리자 화면 (저장소 루트, /a
 | 9 | 모델 | 18 | — | **27** | **개통·배송메모** |
 |  |  |  |  | **28** | **연락이력** |
 |  |  |  |  | **29** | **최종수정** |
+|  |  |  |  | **30** | **구분** (`매장 등록` / 빈칸=일반 주문) |
 
-- 26~29번은 `list`/`update` 가 처음 호출될 때 자동으로 만들고 헤더를 넣습니다. (기존 25컬럼·데이터는 건드리지 않음)
+- 26~30번은 `list`/`update`/`storeRegister` 가 처음 호출될 때 자동으로 만들고 헤더를 넣습니다. (기존 25컬럼·데이터는 건드리지 않음)
 - 시트에서 **상태(3번)를 직접 바꿔도** 기존과 같이 4번(상태변경) 시각과 행 색이 자동 갱신됩니다(`onEdit`).
 
 ### 1:1문의 시트 (`1:1문의`)
