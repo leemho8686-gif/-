@@ -70,9 +70,9 @@ s{text-decoration-thickness:1px}
 .icon-btn .lbl-short{display:none}
 @media(max-width:600px){
   .hdr-top{flex-wrap:nowrap;gap:8px;padding:7px 12px}
-  .brand{flex:0 1 auto;min-width:0;gap:7px}
+  .brand{flex:0 0 auto;min-width:0;gap:7px;height:31px}
   .brand img{width:26px;height:26px;flex:0 0 auto;border-radius:6px;padding:1.5px}
-  .brand b{font-size:14px;letter-spacing:-0.035em;overflow:hidden;text-overflow:ellipsis}
+  .brand b{font-size:14px;letter-spacing:-0.03em}
   .brand span{display:none}
   .hdr-actions{margin-left:auto;width:auto;flex:0 0 auto;gap:5px}
   .icon-btn{flex:0 0 auto;height:31px;padding:0 10px;gap:4px;font-size:12px;letter-spacing:-0.02em;justify-content:center;white-space:nowrap;border-radius:999px}
