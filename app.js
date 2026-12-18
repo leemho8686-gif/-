@@ -172,6 +172,12 @@ function show(){
   var v = $('#v-'+S.view);
   if (v) v.classList.add('on');
   syncTabs();
+  if (S.view==='branches'){
+    setTimeout(function(){
+      if (!branchMap){ ensureBranchMap(); }
+      if (branchMap){ branchMap.invalidateSize(); fitAllBranches(); }
+    }, 60);
+  }
 }
 function syncTabs(){
   var current = (S.view==='detail'||S.view==='checkout'||S.view==='done') ? '' : S.view;
@@ -367,7 +373,6 @@ function ensureBranchMap(){
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
   }).addTo(branchMap);
-  var pts = [];
   C.branches.forEach(function(b, i){
     var icon = L.divIcon({
       className: 'mpin-wrap',
@@ -380,10 +385,18 @@ function ensureBranchMap(){
       if (S.branchName !== b.name){ S.branchName = b.name; paintBranchSelection(); }
     });
     branchPins[b.name] = m;
-    pts.push([b.lat, b.lng]);
   });
-  if (pts.length) branchMap.fitBounds(pts, { padding: [24,24] });
+  if (el.clientWidth > 0) fitAllBranches();
   return branchMap;
+}
+function fitAllBranches(){
+  if (!branchMap || !C.branches.length) return;
+  var el = document.getElementById('storeMap');
+  if (!el || el.clientWidth < 10) return;
+  var pts = C.branches.map(function(b){ return [b.lat, b.lng]; });
+  var sel = S.branchName ? branchByName(S.branchName) : null;
+  if (sel){ branchMap.setView([sel.lat, sel.lng], 15); return; }
+  branchMap.fitBounds(L.latLngBounds(pts), { padding: [26,26] });
 }
 function paintBranchSelection(){
   $$('#brGrid .br').forEach(function(el){ el.classList.toggle('on', el.dataset.name === S.branchName); });
@@ -399,7 +412,8 @@ function focusBranch(name, pan){
   S.branchName = b.name;
   paintBranchSelection();
   if (branchMap && branchPins[name]){
-    if (pan !== false){ branchMap.setView([b.lat, b.lng], Math.max(branchMap.getZoom(), 15)); }
+    branchMap.invalidateSize();
+    if (pan !== false){ branchMap.setView([b.lat, b.lng], 15); }
     branchPins[name].openPopup();
   }
 }
