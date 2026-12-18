@@ -1192,7 +1192,7 @@ $('#qnSecretWrap').addEventListener('click', function(e){
   $('#qnSecretWrap').classList.toggle('on', i.checked);
 });
 var brandHome = document.querySelector('.hdr .brand');
-if (brandHome) brandHome.addEventListener('click', function(e){ e.preventDefault(); window.location.href = './'; });
+if (brandHome) brandHome.addEventListener('click', function(e){ e.preventDefault(); window.location.reload(); });
 
 /* ---------- init ---------- */
 function heroArt(){
