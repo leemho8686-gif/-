@@ -301,8 +301,28 @@ function filtered(){
     return true;
   });
 }
+/* 메인·통신사 탭 기본 정렬 — 재고 보유 모델(카드에 '재고 없음'이 아닌 모델)을 먼저,
+   총 할인액(공통지원금 + 메카폰직영점할인)이 큰 순서대로 노출.
+   동률 시 공통지원금 큰 순서 → 메카폰직영점할인 큰 순서, 그다음 기존 데이터 순서 유지 */
+function sortedList(){
+  var rows = filtered().map(function(d, i){
+    var o = defOpt(d);
+    if (S.order!=='ALL') o.order = S.order;
+    var q = quote(d, o);
+    return { d:d, i:i, q:q, inStock: !q.oos };
+  });
+  rows.sort(function(a, b){
+    if (a.inStock !== b.inStock) return a.inStock ? -1 : 1;
+    var at = a.q.gp + a.q.pp, bt = b.q.gp + b.q.pp;
+    if (bt !== at) return bt - at;
+    if (b.q.gp !== a.q.gp) return b.q.gp - a.q.gp;
+    if (b.q.pp !== a.q.pp) return b.q.pp - a.q.pp;
+    return a.i - b.i;
+  });
+  return rows.map(function(x){ return x.d; });
+}
 function renderGrid(){
-  var list = filtered();
+  var list = sortedList();
   var host = $('#grid');
   host.innerHTML = list.map(cardHTML).join('');
   $('#listCount').textContent = list.length;
@@ -312,8 +332,8 @@ function renderGrid(){
   $('#listEyebrow').textContent = S.tel==='ALL' ? "TODAY'S BEST PRICE" : (S.tel==='LGU+' ? 'LG U+ ONLY' : S.tel+' ONLY');
   $('#listTitle').textContent = S.tel==='ALL' ? '전체 단말기' : telTxt+' 특가';
   $('#listSub').textContent = (S.order==='ALL' ? '가입유형별 기본 조건' : ORDER_LABEL[S.order]+' 조건')
-    + ' 기준 금액이며, 카드를 누르면 조건별 견적을 바로 계산해 드립니다.';
-  $('#listNote').textContent = '표시 금액은 출고가 – 공통지원금 – 메카폰직영점할인 = 할부원금(단말기 실구매가)이며, 24개월 할부 시 연 5.9% 할부수수료가 적용됩니다. 기준 요금제는 개통일 포함 6개월 유지 조건입니다. 가격은 12월 18일 휴대폰성지 메카폰 통합 단가표(SKT SK 지은 · KT KT 반추 · LG U+ LG 드림, 마진 15만 원) 기준이며, LG U+ 청소년·키즈 요금제는 단가표 \'데이터플랜(청소년, 키즈)\' 열 기준으로 별도 계산됩니다. 기본 요금제 외 구간의 공통지원금은 제로노트 조회값, 재고는 12월 18일 통신사 재고표 기준이고, 재고가 있는 용량·모델만 표시하며, 색상 옆 괄호 안 숫자는 해당 색상 재고 수량입니다. 재고가 0인 색상은 "재고 없음 (문의 바람)"으로 표시됩니다.';
+    + ' 기준으로 재고 보유 모델을 먼저, 총 할인액(공통지원금 + 메카폰직영점할인)이 큰 순서대로 보여드립니다. 카드를 누르면 조건별 견적을 바로 계산해 드립니다.';
+  $('#listNote').textContent = '표시 금액은 출고가 – 공통지원금 – 메카폰직영점할인 = 할부원금(단말기 실구매가)이며, 24개월 할부 시 연 5.9% 할부수수료가 적용됩니다. 기준 요금제는 개통일 포함 6개월 유지 조건입니다. 가격은 12월 18일 휴대폰성지 메카폰 통합 단가표(SKT SK 지은 · KT KT 반추 · LG U+ LG 드림, 마진 15만 원) 기준이며, LG U+ 청소년·키즈 요금제는 단가표 \'데이터플랜(청소년, 키즈)\' 열 기준으로 별도 계산됩니다. 기본 요금제 외 구간의 공통지원금은 제로노트 조회값, 재고는 12월 18일 통신사 재고표 기준이고, 재고가 있는 용량·모델만 표시하며, 색상 옆 괄호 안 숫자는 해당 색상 재고 수량입니다. 재고가 0인 색상은 "재고 없음 (문의 바람)"으로 표시됩니다. 목록은 재고 보유 모델을 먼저, 총 할인액(공통지원금 + 메카폰직영점할인)이 큰 순서대로 정렬하며(동률 시 공통지원금 → 메카폰직영점할인 큰 순서), 재고가 없는 모델은 목록 뒤에 배치됩니다.';
 }
 /* 이달의 특가폰 — 현재 판매 중·재고를 보유한 모델(재고 수량 > 0인 색상 보유) 중 할부원금 0원인 단말기만,
    총 할인액(공통지원금 + 메카폰직영점할인)이 큰 순서대로 노출 */
