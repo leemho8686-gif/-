@@ -306,7 +306,7 @@ function renderGrid(){
   $('#listTitle').textContent = S.tel==='ALL' ? '이달의 특가폰' : telTxt+' 특가';
   $('#listSub').textContent = (S.order==='ALL' ? '가입유형별 최저 조건' : ORDER_LABEL[S.order]+' 조건')
     + ' 기준, 할부원금이 낮은 순으로 보여드립니다.';
-  $('#listNote').textContent = '표시 금액은 출고가 – 공통지원금 – 메카폰직영점할인 = 할부원금(단말기 실구매가)이며, 24개월 할부 시 연 5.9% 할부수수료가 적용됩니다. 기준 요금제는 개통일 포함 6개월 유지 조건입니다. 가격은 SKT 12월 15일 5차 단가표(마진 10만 원) · LG U+ 12월 17일 단가표(마진 15만 원) · KT 기존 정책 기준이며, LG U+ 청소년·키즈 요금제는 단가표 \'데이터플랜(청소년, 키즈)\' 열 기준으로 별도 계산됩니다. 출고가·공통지원금은 제로노트 조회값, 재고는 통신사 재고표 기준이고, 재고가 없는 용량·색상은 "재고없음"으로 표시됩니다.';
+  $('#listNote').textContent = '표시 금액은 출고가 – 공통지원금 – 메카폰직영점할인 = 할부원금(단말기 실구매가)이며, 24개월 할부 시 연 5.9% 할부수수료가 적용됩니다. 기준 요금제는 개통일 포함 6개월 유지 조건입니다. 가격은 SKT·LG U+ 12월 18일 메카폰 온라인 단가표(SKT 마진 10만 원 · LG U+ 마진 15만 원) · KT 기존 정책 기준이며, LG U+ 청소년·키즈 요금제는 단가표 \'데이터플랜(청소년, 키즈)\' 열 기준으로 별도 계산됩니다. 출고가·공통지원금은 제로노트 조회값, 재고는 12월 18일 통신사 재고표 기준이고, 재고가 있는 용량·모델만 표시하며, 색상 옆 괄호 안 숫자는 해당 색상 재고 수량입니다. 재고가 0인 색상은 "재고 없음 (문의 바람)"으로 표시됩니다.';
 }
 function renderDeals(){
   var list = DEVS.map(function(d){ var o=defOpt(d); return {d:d, q:quote(d,o)}; })
@@ -400,7 +400,7 @@ function renderDetail(){
    + '<div class="opt"><div class="opt-head"><span class="lb">할부</span></div>'
    +   '<div class="chips" id="halbuChips"></div></div>'
    + '<div id="rcBox"></div>'
-   + '<div class="oos-box hide" id="oosBox"><b>재고 없음</b><span>선택하신 용량·색상·가입유형은 현재 재고가 없습니다. 다른 용량·색상·가입유형을 선택하시거나 010-9977-0049로 입고 문의해 주세요.</span></div>'
+   + '<div class="oos-box hide" id="oosBox"><b>재고 없음 (문의 바람)</b><span>선택하신 용량·색상·가입유형은 현재 재고가 없습니다. 다른 색상·용량·가입유형을 선택하시거나 010-9977-0049로 재고 문의해 주세요.</span></div>'
    + '<div class="plan-guide" aria-label="요금제 유지 및 변경 안내">'
    +   '<div class="pg-head"><b>공통지원금 요금제 유지 · 변경 안내</b><span class="pg-badge">180일(6개월) 유지</span></div>'
    +   '<ul class="pg-list">'
@@ -458,12 +458,12 @@ function paintDetail(){
       + (tot===null ? '' : '<span class="chip-qty'+(tot>0?'':' oos')+'">'+qtyLabel(tot)+'</span>')
       + '</button>';
   }).join('');
-  $('#colorVal').textContent = col ? col[1] + (function(){ var q=colorQty(d,o.capIdx,col?col[1]:''); return q===null?'':' · '+(q>0?q+'개':'재고없음'); })() : '';
+  $('#colorVal').textContent = col ? col[1] + (function(){ var q=colorQty(d,o.capIdx,col?col[1]:''); return q===null?'':' '+(q>0? '('+q+')' : '· 재고 없음 (문의 바람)'); })() : '';
   $('#colorChips').innerHTML = d.colors.map(function(c,i){
     var q = colorQty(d, o.capIdx, c[1]);
     return '<button class="chip'+(i===o.colorIdx?' on':'')+(q===0?' dim':'')+'" data-act="set-color" data-i="'+i+'" style="padding:0 10px;gap:7px">'
       + '<span class="swatch'+(i===o.colorIdx?' on':'')+'" style="background:'+c[0]+'"></span>'+esc(c[1])
-      + (q===null ? '' : '<span class="chip-qty'+(q>0?'':' oos')+'">'+(q>0? q+'개' : '재고없음')+'</span>')
+      + (q===null ? '' : (q>0 ? ' <span class="chip-qty">('+q+')</span>' : ' <span class="chip-qty oos">재고 없음 (문의 바람)</span>'))
       + '</button>';
   }).join('');
   $('#orderChips').innerHTML = ['PORT','UPGRADE','NEW'].map(function(k){
@@ -517,9 +517,9 @@ function paintDetail(){
   if (ob){
     ob.disabled = !!q.oos;
     ob.classList.toggle('is-disabled', !!q.oos);
-    ob.textContent = q.oos ? '재고 없음 · 주문 불가' : '주문 신청';
+    ob.textContent = q.oos ? '재고 없음 (문의 바람) · 주문 불가' : '주문 신청';
   }
-  $('#dockPrice').textContent = q.oos ? '재고 없음' : won(q.devicePay);
+  $('#dockPrice').textContent = q.oos ? '재고 없음 (문의 바람)' : won(q.devicePay);
   $('#dockMonth').textContent = q.oos ? '입고 시 안내' : (o.halbu==='24' ? '월 '+won(q.monthly)+' · 24개월' : '일시불 · 월 '+won(q.monthly));
 }
 function switchTel(id){
@@ -962,7 +962,7 @@ document.addEventListener('click', function(e){
   if (t.hasAttribute('data-back')){ back(); return; }
   if (act==='open-dev'){ openDevice(t.dataset.id); return; }
   if (act==='set-tel'){ switchTel(t.dataset.id); return; }
-  if (act==='set-color'){ S.opt.colorIdx = +t.dataset.i; paintDetail(); return; }
+  if (act==='set-color'){ S.opt.colorIdx = +t.dataset.i; var _c = (dev(S.devId).colors[S.opt.colorIdx]||[])[1]; if (colorQty(dev(S.devId), S.opt.capIdx, _c) === 0) toast('재고 없음 (문의 바람) — 다른 색상을 선택하시거나 010-9977-0049로 문의해 주세요'); paintDetail(); return; }
   if (act==='set-cap'){ S.opt.capIdx = +t.dataset.i; S.opt.colorIdx = pickColor(dev(S.devId), S.opt.capIdx, S.opt.colorIdx); paintDetail(); return; }
   if (act==='set-order'){ S.opt.order = t.dataset.o; $('#dSub').textContent = TEL_LABEL[dev(S.devId).tel]+' · '+ORDER_LABEL[S.opt.order]; paintDetail(); return; }
   if (act==='set-disc'){ S.opt.disc = t.dataset.d; renderDetail(); window.scrollTo(0, window.scrollY); return; }
@@ -970,7 +970,7 @@ document.addEventListener('click', function(e){
   if (act==='open-plan'){ openPlanSheet(); return; }
   if (act==='set-plan'){ S.opt.planIdx = +t.dataset.i; closePlanSheet(); paintDetail(); return; }
   if (act==='checkout'){
-    if (quote(dev(S.devId), S.opt).oos){ toast('선택하신 용량·색상·가입유형은 재고가 없습니다'); return; }
+    if (quote(dev(S.devId), S.opt).oos){ toast('재고 없음 (문의 바람) — 선택하신 용량·색상·가입유형의 재고가 없습니다'); return; }
     renderCheckout(); go('checkout'); return;
   }
   if (act==='back'){ back(); return; }
