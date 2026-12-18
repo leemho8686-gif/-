@@ -283,7 +283,7 @@ function cardHTML(d, idx, showTotal){
     +   '<div class="crow"><span>출고가</span><b>'+num(q.capPrice)+'</b></div>'
     +   '<div class="crow minus"><span>공통지원금</span><b>'+minus(q.gp)+'</b></div>'
     +   '<div class="crow minus"><span>메카폰직영점할인</span><b>'+minus(q.pp)+'</b></div>'
-    +   (showTotal ? '<div class="crow sum"><span>총 할인액</span><b>'+minus(q.gp+q.pp)+'</b></div>' : '')
+    +   (showTotal===true ? '<div class="crow sum"><span>총 할인액</span><b>'+minus(q.gp+q.pp)+'</b></div>' : '')
     +   '<div class="crow total"><span>할부원금</span><b>'+(q.oos ? '<span class="oos-txt">재고 없음</span>' : num(q.devicePay)+'<em>원</em>')+'</b></div>'
     + '</div>'
     + '<div class="card-plan"><span>'+esc(q.plan[1])+'</span><b>'+num(q.plan[2])+'</b></div>'
