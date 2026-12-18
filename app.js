@@ -261,7 +261,7 @@ function apiCall(action, params, cb){
 }
 
 /* ---------- device cards ---------- */
-function cardHTML(d, idx){
+function cardHTML(d, idx, showTotal){
   var o = defOpt(d);
   if (S.order!=='ALL') o.order = S.order;
   var q = quote(d, o);
@@ -283,6 +283,7 @@ function cardHTML(d, idx){
     +   '<div class="crow"><span>출고가</span><b>'+num(q.capPrice)+'</b></div>'
     +   '<div class="crow minus"><span>공통지원금</span><b>'+minus(q.gp)+'</b></div>'
     +   '<div class="crow minus"><span>메카폰직영점할인</span><b>'+minus(q.pp)+'</b></div>'
+    +   (showTotal ? '<div class="crow sum"><span>총 할인액</span><b>'+minus(q.gp+q.pp)+'</b></div>' : '')
     +   '<div class="crow total"><span>할부원금</span><b>'+(q.oos ? '<span class="oos-txt">재고 없음</span>' : num(q.devicePay)+'<em>원</em>')+'</b></div>'
     + '</div>'
     + '<div class="card-plan"><span>'+esc(q.plan[1])+'</span><b>'+num(q.plan[2])+'</b></div>'
@@ -309,16 +310,29 @@ function renderGrid(){
   empty.classList.toggle('hide', list.length>0);
   var telTxt = S.tel==='ALL' ? '전체 통신사' : TEL_LABEL[S.tel];
   $('#listEyebrow').textContent = S.tel==='ALL' ? "TODAY'S BEST PRICE" : (S.tel==='LGU+' ? 'LG U+ ONLY' : S.tel+' ONLY');
-  $('#listTitle').textContent = S.tel==='ALL' ? '이달의 특가폰' : telTxt+' 특가';
-  $('#listSub').textContent = (S.order==='ALL' ? '가입유형별 최저 조건' : ORDER_LABEL[S.order]+' 조건')
-    + ' 기준, 할부원금이 낮은 모델부터 보여드립니다.';
+  $('#listTitle').textContent = S.tel==='ALL' ? '전체 단말기' : telTxt+' 특가';
+  $('#listSub').textContent = (S.order==='ALL' ? '가입유형별 기본 조건' : ORDER_LABEL[S.order]+' 조건')
+    + ' 기준 금액이며, 카드를 누르면 조건별 견적을 바로 계산해 드립니다.';
   $('#listNote').textContent = '표시 금액은 출고가 – 공통지원금 – 메카폰직영점할인 = 할부원금(단말기 실구매가)이며, 24개월 할부 시 연 5.9% 할부수수료가 적용됩니다. 기준 요금제는 개통일 포함 6개월 유지 조건입니다. 가격은 12월 18일 휴대폰성지 메카폰 통합 단가표(SKT SK 지은 · KT KT 반추 · LG U+ LG 드림, 마진 15만 원) 기준이며, LG U+ 청소년·키즈 요금제는 단가표 \'데이터플랜(청소년, 키즈)\' 열 기준으로 별도 계산됩니다. 기본 요금제 외 구간의 공통지원금은 제로노트 조회값, 재고는 12월 18일 통신사 재고표 기준이고, 재고가 있는 용량·모델만 표시하며, 색상 옆 괄호 안 숫자는 해당 색상 재고 수량입니다. 재고가 0인 색상은 "재고 없음 (문의 바람)"으로 표시됩니다.';
 }
+/* 이달의 특가폰 — 현재 판매 중·재고를 보유한 모델(재고 수량 > 0인 색상 보유) 중 할부원금 0원인 단말기만,
+   총 할인액(공통지원금 + 메카폰직영점할인)이 큰 순서대로 노출 */
+function hotDealList(){
+  return DEVS.map(function(d){ var o=defOpt(d); return {d:d, q:quote(d,o)}; })
+    .filter(function(x){ return !x.q.oos && x.q.devicePay===0 && x.q.qty>0; })
+    .sort(function(a,b){
+      var at = a.q.gp + a.q.pp, bt = b.q.gp + b.q.pp;
+      if (bt!==at) return bt-at;
+      if (b.q.gp!==a.q.gp) return b.q.gp-a.q.gp;
+      return b.q.pp-a.q.pp;
+    });
+}
 function renderDeals(){
-  var list = DEVS.map(function(d){ var o=defOpt(d); return {d:d, q:quote(d,o)}; })
-    .sort(function(a,b){ return b.q.rate - a.q.rate; });
-  $('#dealGrid').innerHTML = list.map(function(x){ return cardHTML(x.d,0); }).join('');
-  $('#dealCount').textContent = DEVS.length;
+  var list = hotDealList();
+  $('#dealGrid').innerHTML = list.map(function(x){ return cardHTML(x.d,0,true); }).join('');
+  $('#dealCount').textContent = list.length;
+  var empty = $('#dealEmpty');
+  if (empty) empty.classList.toggle('hide', list.length>0);
 }
 
 /* ---------- FAQ ---------- */

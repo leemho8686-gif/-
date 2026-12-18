@@ -186,6 +186,9 @@ s{text-decoration-thickness:1px}
 .crow span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10.5px;letter-spacing:-0.02em}
 .crow b{font-weight:700;color:var(--text);white-space:nowrap}
 .crow.minus b{color:var(--brand)}
+.crow.sum{border-top:1px dashed var(--line);margin-top:2px;padding-top:3px}
+.crow.sum span{font-weight:800;color:var(--text)}
+.crow.sum b{color:var(--brand)}
 .crow.total{border-top:1px dashed var(--line);margin-top:3px;padding-top:4px;align-items:baseline}
 .crow.total span{font-weight:800;color:var(--text)}
 .crow.total b{font-size:17px;letter-spacing:-0.03em;color:var(--text)}
