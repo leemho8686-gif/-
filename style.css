@@ -444,7 +444,7 @@ textarea.input{height:auto;min-height:96px;padding:11px 12px;line-height:1.6;res
 .done-mark{width:58px;height:58px;border-radius:50%;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;margin:0 auto 12px}
 .done-mark svg{width:28px;height:28px}
 .done-card h2{margin:0;font-size:21px;font-weight:800;letter-spacing:-0.04em}
-.done-card p{margin:6px 0 0;color:var(--muted);font-size:13px;line-height:1.6}
+.done-card p{margin:6px 0 0;color:var(--muted);font-size:13px;line-height:1.6;word-break:keep-all}
 .order-no{margin:16px auto 0;max-width:320px;border:1px dashed var(--line-strong);border-radius:12px;padding:12px;background:var(--surface-2)}
 .order-no span{font-size:10.5px;color:var(--muted);font-weight:700;letter-spacing:.06em}
 .order-no b{display:block;font-family:"JetBrains Mono",monospace;font-size:19px;letter-spacing:.02em;margin-top:3px}
@@ -504,7 +504,7 @@ textarea.input{height:auto;min-height:96px;padding:11px 12px;line-height:1.6;res
   .done-mark{width:46px;height:46px;margin-bottom:8px}
   .done-mark svg{width:22px;height:22px}
   .done-card h2{font-size:19px}
-  .done-card p{font-size:12.5px;line-height:1.55}
+  .done-card p{font-size:12.5px;line-height:1.55;word-break:keep-all}
   .done-card .order-no{margin-top:12px;padding:9px}
   .done-card .order-no b{font-size:17px}
   .done-card .ok-rows{margin-top:12px;gap:5px}
