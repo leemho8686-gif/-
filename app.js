@@ -336,7 +336,7 @@ function renderGrid(){
   $('#listTitle').textContent = S.tel==='ALL' ? '전체 단말기' : telTxt+' 특가';
   $('#listSub').textContent = (S.order==='ALL' ? '가입유형별 기본 조건' : ORDER_LABEL[S.order]+' 조건')
     + ' 기준으로 재고 보유 모델을 먼저, 총 할인액(공통지원금 + 메카폰직영점할인)이 큰 순서대로 보여드립니다. 카드를 누르면 조건별 견적을 바로 계산해 드립니다.';
-  $('#listNote').textContent = '표시 금액은 선택 요금제·가입유형 기준 예상 금액이며, 실제 지원금·재고·최종 조건은 매장 방문 상담 시 확정됩니다. 할부원금(단말기 실구매가)은 출고가에서 공통지원금과 메카폰직영점할인을 뺀 금액이며, 24개월 할부 시 연 5.9% 할부수수료가 적용됩니다. 기준 요금제는 개통일 포함 6개월 유지 조건입니다. 색상 옆 괄호 안 숫자는 해당 색상의 재고 수량이고, 재고가 없는 색상·용량은 "재고 없음 (문의 바람)"으로 표시됩니다. 목록은 재고 보유 모델을 먼저, 총 할인액(공통지원금 + 메카폰직영점할인)이 큰 순서대로 보여드립니다.';
+  $('#listNote').textContent = '표시 금액은 선택 요금제·가입유형 기준 예상 금액이며, 실제 지원금·재고·최종 조건은 매장 방문 상담 시 확정됩니다. 할부원금(단말기 실구매가)은 출고가에서 공통지원금과 메카폰직영점할인을 뺀 금액이며, 24개월 할부 시 연 5.9% 할부수수료가 적용됩니다. 기준 요금제는 개통일 포함 6개월 유지 조건입니다. 재고가 없는 색상·용량은 "재고 없음 (문의 바람)"으로 표시되며, 색상·용량 재고는 방문·상담 전 꼭 문의해 주세요. 목록은 재고 보유 모델을 먼저, 총 할인액(공통지원금 + 메카폰직영점할인)이 큰 순서대로 보여드립니다.';
 }
 /* 이달의 특가폰 — 현재 판매 중·재고를 보유한 모델(재고 수량 > 0인 색상 보유) 중 할부원금 0원인 단말기만,
    총 할인액(공통지원금 + 메카폰직영점할인)이 큰 순서대로 노출 */
@@ -541,6 +541,7 @@ function renderDetail(){
    +   '<div class="chips" id="capChips"></div></div>'
    + '<div class="opt"><div class="opt-head"><span class="lb">색상</span><span class="val" id="colorVal"></span></div>'
    +   '<div class="chips" id="colorChips"></div></div>'
+   + '<p class="stock-note" role="note">※ 색상·용량 재고는 방문·상담 전 꼭 문의해 주세요.</p>'
    + '<div class="opt"><div class="opt-head"><span class="lb">가입유형</span></div>'
    +   '<div class="chips" id="orderChips"></div>'
    +   '<div class="open-time" id="openTime"></div></div>'
@@ -609,15 +610,15 @@ function paintDetail(){
     var tot = capQty(d, i), ok = capOK(d, i);
     return '<button class="chip'+(i===o.capIdx?' on':'')+(ok?'':' dim')+'" data-act="set-cap" data-i="'+i+'">'
       + lbl
-      + (tot===null ? '' : '<span class="chip-qty'+(tot>0?'':' oos')+'">'+qtyLabel(tot)+'</span>')
+      + (tot===0 ? '<span class="chip-qty oos">재고없음</span>' : '')
       + '</button>';
   }).join('');
-  $('#colorVal').textContent = col ? col[1] + (function(){ var q=colorQty(d,o.capIdx,col?col[1]:''); return q===null?'':' '+(q>0? '('+q+')' : '· 재고 없음 (문의 바람)'); })() : '';
+  $('#colorVal').textContent = col ? col[1] + (function(){ var q=colorQty(d,o.capIdx,col?col[1]:''); return (q===0) ? ' · 재고 없음 (문의 바람)' : ''; })() : '';
   $('#colorChips').innerHTML = d.colors.map(function(c,i){
     var q = colorQty(d, o.capIdx, c[1]);
     return '<button class="chip'+(i===o.colorIdx?' on':'')+(q===0?' dim':'')+'" data-act="set-color" data-i="'+i+'" style="padding:0 10px;gap:7px">'
       + '<span class="swatch'+(i===o.colorIdx?' on':'')+'" style="background:'+c[0]+'"></span>'+esc(c[1])
-      + (q===null ? '' : (q>0 ? ' <span class="chip-qty">('+q+')</span>' : ' <span class="chip-qty oos">재고 없음 (문의 바람)</span>'))
+      + (q===0 ? ' <span class="chip-qty oos">재고 없음 (문의 바람)</span>' : '')
       + '</button>';
   }).join('');
   $('#orderChips').innerHTML = ['PORT','UPGRADE','NEW'].map(function(k){
