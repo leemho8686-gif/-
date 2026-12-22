@@ -137,7 +137,9 @@ function quote(d, o){
   }
   var colr = d.colors[o.colorIdx] || d.colors[0] || [];
   var qty = colorQty(d, o.capIdx, colr[1]);
-  var oos = (typeof pp !== 'number') || qty === 0;
+  /* 색상 칩은 색상별 재고를 노출하지 않고 모든 색상을 동일하게 선택할 수 있어야 하므로
+     재고 없음(oos)은 색상별 재고가 아니라 용량 재고·가입유형 지원 여부로만 판정한다. */
+  var oos = (typeof pp !== 'number') || capQty(d, o.capIdx) === 0;
   if (oos){ pp = 0; ps = 0; }
   var devicePay = o.disc==='selective' ? Math.max(0, capPrice - ps) : Math.max(0, capPrice - gp - pp);
   var billCut = o.disc==='selective' ? Math.round(p[2]*0.25) : 0;
@@ -336,7 +338,7 @@ function renderGrid(){
   $('#listTitle').textContent = S.tel==='ALL' ? '전체 단말기' : telTxt+' 특가';
   $('#listSub').textContent = (S.order==='ALL' ? '가입유형별 기본 조건' : ORDER_LABEL[S.order]+' 조건')
     + ' 기준으로 재고 보유 모델을 먼저, 총 할인액(공통지원금 + 메카폰직영점할인)이 큰 순서대로 보여드립니다. 카드를 누르면 조건별 견적을 바로 계산해 드립니다.';
-  $('#listNote').textContent = '표시 금액은 선택 요금제·가입유형 기준 예상 금액이며, 실제 지원금·재고·최종 조건은 매장 방문 상담 시 확정됩니다. 할부원금(단말기 실구매가)은 출고가에서 공통지원금과 메카폰직영점할인을 뺀 금액이며, 24개월 할부 시 연 5.9% 할부수수료가 적용됩니다. 기준 요금제는 개통일 포함 6개월 유지 조건입니다. 재고가 없는 색상·용량은 "재고 없음 (문의 바람)"으로 표시되며, 색상·용량 재고는 방문·상담 전 꼭 문의해 주세요. 목록은 재고 보유 모델을 먼저, 총 할인액(공통지원금 + 메카폰직영점할인)이 큰 순서대로 보여드립니다.';
+  $('#listNote').textContent = '표시 금액은 선택 요금제·가입유형 기준 예상 금액이며, 실제 지원금·재고·최종 조건은 매장 방문 상담 시 확정됩니다. 할부원금(단말기 실구매가)은 출고가에서 공통지원금과 메카폰직영점할인을 뺀 금액이며, 24개월 할부 시 연 5.9% 할부수수료가 적용됩니다. 기준 요금제는 개통일 포함 6개월 유지 조건입니다. 색상·용량 재고는 방문·상담 전 꼭 문의해 주세요. 목록은 재고 보유 모델을 먼저, 총 할인액(공통지원금 + 메카폰직영점할인)이 큰 순서대로 보여드립니다.';
 }
 /* 이달의 특가폰 — 현재 판매 중·재고를 보유한 모델(재고 수량 > 0인 색상 보유) 중 할부원금 0원인 단말기만,
    총 할인액(공통지원금 + 메카폰직영점할인)이 큰 순서대로 노출 */
@@ -554,7 +556,7 @@ function renderDetail(){
    + '<div class="opt"><div class="opt-head"><span class="lb">할부</span></div>'
    +   '<div class="chips" id="halbuChips"></div></div>'
    + '<div id="rcBox"></div>'
-   + '<div class="oos-box hide" id="oosBox"><b>재고 없음 (문의 바람)</b><span>선택하신 용량·색상·가입유형은 현재 재고가 없습니다. 다른 색상·용량·가입유형을 선택하시거나 010-9977-0049로 재고 문의해 주세요.</span></div>'
+   + '<div class="oos-box hide" id="oosBox"><b>재고 없음 (문의 바람)</b><span>선택하신 용량 또는 가입유형은 현재 재고가 없습니다. 다른 용량·가입유형을 선택하시거나 010-9977-0049로 재고 문의해 주세요.</span></div>'
    + '<div class="plan-guide" aria-label="요금제 유지 및 변경 안내">'
    +   '<div class="pg-card">'
    +   '<div class="pg-head"><b>공통지원금 요금제 유지 · 변경 안내</b><span class="pg-badge">180일(6개월) 유지</span></div>'
@@ -613,12 +615,10 @@ function paintDetail(){
       + (tot===0 ? '<span class="chip-qty oos">재고없음</span>' : '')
       + '</button>';
   }).join('');
-  $('#colorVal').textContent = col ? col[1] + (function(){ var q=colorQty(d,o.capIdx,col?col[1]:''); return (q===0) ? ' · 재고 없음 (문의 바람)' : ''; })() : '';
+  $('#colorVal').textContent = col ? col[1] : '';
   $('#colorChips').innerHTML = d.colors.map(function(c,i){
-    var q = colorQty(d, o.capIdx, c[1]);
-    return '<button class="chip'+(i===o.colorIdx?' on':'')+(q===0?' dim':'')+'" data-act="set-color" data-i="'+i+'" style="padding:0 10px;gap:7px">'
+    return '<button class="chip'+(i===o.colorIdx?' on':'')+'" data-act="set-color" data-i="'+i+'" style="padding:0 10px;gap:7px">'
       + '<span class="swatch'+(i===o.colorIdx?' on':'')+'" style="background:'+c[0]+'"></span>'+esc(c[1])
-      + (q===0 ? ' <span class="chip-qty oos">재고 없음 (문의 바람)</span>' : '')
       + '</button>';
   }).join('');
   $('#orderChips').innerHTML = ['PORT','UPGRADE','NEW'].map(function(k){
@@ -857,7 +857,7 @@ function submitStoreRegister(){
   var d = dev(S.devId), o = S.opt;
   if (!d || !o) return;
   var q = quote(d, o);
-  if (q.oos){ toast('재고가 없는 조합입니다. 용량·색상·가입유형을 확인해 주세요'); return; }
+  if (q.oos){ toast('재고가 없는 조합입니다. 용량·가입유형을 확인해 주세요'); return; }
   var br = S.branchName ? branchByName(S.branchName) : null;
   if (!br){
     toast('방문할 매장을 선택해 주세요');
@@ -1130,15 +1130,15 @@ document.addEventListener('click', function(e){
   if (t.hasAttribute('data-back')){ back(); return; }
   if (act==='open-dev'){ openDevice(t.dataset.id); return; }
   if (act==='set-tel'){ switchTel(t.dataset.id); return; }
-  if (act==='set-color'){ S.opt.colorIdx = +t.dataset.i; var _c = (dev(S.devId).colors[S.opt.colorIdx]||[])[1]; if (colorQty(dev(S.devId), S.opt.capIdx, _c) === 0) toast('재고 없음 (문의 바람) — 다른 색상을 선택하시거나 010-9977-0049로 문의해 주세요'); paintDetail(); return; }
-  if (act==='set-cap'){ S.opt.capIdx = +t.dataset.i; S.opt.colorIdx = pickColor(dev(S.devId), S.opt.capIdx, S.opt.colorIdx); paintDetail(); return; }
+  if (act==='set-color'){ S.opt.colorIdx = +t.dataset.i; paintDetail(); return; }
+  if (act==='set-cap'){ S.opt.capIdx = +t.dataset.i; paintDetail(); return; }
   if (act==='set-order'){ S.opt.order = t.dataset.o; $('#dSub').textContent = TEL_LABEL[dev(S.devId).tel]+' · '+ORDER_LABEL[S.opt.order]; paintDetail(); return; }
   if (act==='set-disc'){ S.opt.disc = t.dataset.d; renderDetail(); window.scrollTo(0, window.scrollY); return; }
   if (act==='set-halbu'){ S.opt.halbu = t.dataset.h; paintDetail(); return; }
   if (act==='open-plan'){ openPlanSheet(); return; }
   if (act==='set-plan'){ S.opt.planIdx = +t.dataset.i; closePlanSheet(); paintDetail(); return; }
   if (act==='checkout'){
-    if (quote(dev(S.devId), S.opt).oos){ toast('재고 없음 (문의 바람) — 선택하신 용량·색상·가입유형의 재고가 없습니다'); return; }
+    if (quote(dev(S.devId), S.opt).oos){ toast('재고 없음 (문의 바람) — 선택하신 용량·가입유형의 재고가 없습니다'); return; }
     renderCheckout(); go('checkout'); return;
   }
   if (act==='back'){ back(); return; }
