@@ -604,18 +604,24 @@ body.subpage footer.ft{display:none}
 @media(max-width:400px){ .csbar .cs-hours{order:3;width:100%;font-size:11px} }
 
 /* plan retention & change guide */
-.plan-guide{margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:13px 14px;box-shadow:var(--shadow)}
-.plan-guide .pg-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
-.plan-guide .pg-head b{font-size:13px;color:var(--text)}
-.plan-guide .pg-badge{font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--brand-soft);color:var(--brand-deep)}
-.plan-guide .pg-list{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:11.5px;line-height:1.55;color:var(--muted)}
-.plan-guide .pg-list b{color:var(--text)}
-.plan-guide .pg-tels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:9px}
-.plan-guide .pg-tel{border:1px solid var(--line);border-radius:10px;padding:7px 8px;background:var(--surface-2);font-size:11px;line-height:1.45;color:var(--muted)}
-.plan-guide .pg-tel.on{border-color:var(--brand);background:var(--brand-soft)}
-.plan-guide .pg-tel b{display:block;color:var(--text);font-size:11.5px;margin-bottom:2px}
-.plan-guide .pg-foot{margin:8px 0 0;font-size:10.5px;color:var(--muted);line-height:1.5}
-@media(max-width:400px){ .plan-guide .pg-tels{grid-template-columns:1fr} }
+.plan-guide{margin-top:14px;background:var(--paper);border:0;border-radius:18px;padding:12px}
+.plan-guide .pg-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 16px 14px;box-shadow:var(--shadow)}
+.plan-guide .pg-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.plan-guide .pg-head b{font-size:15px;font-weight:800;letter-spacing:-.03em;color:var(--text);line-height:1.3}
+.plan-guide .pg-badge{flex:0 0 auto;font-size:11px;font-weight:800;padding:5px 11px;border-radius:999px;background:var(--brand-soft);color:var(--brand);white-space:nowrap;letter-spacing:-.02em}
+.plan-guide .pg-list{margin:0;padding:0;list-style:none;display:grid;gap:9px;font-size:12.5px;line-height:1.6;color:var(--muted);word-break:keep-all}
+.plan-guide .pg-list li{position:relative;padding-left:12px}
+.plan-guide .pg-list li::before{content:"";position:absolute;left:0;top:.62em;width:5px;height:5px;border-radius:50%;background:var(--line-strong)}
+.plan-guide .pg-list b{color:var(--text);font-weight:800}
+.plan-guide .pg-tels{display:grid;grid-template-columns:1fr;gap:7px;margin-top:14px}
+.plan-guide .pg-tel{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:11px;padding:11px 13px;background:var(--surface);font-size:12px;line-height:1.45;color:var(--text);word-break:keep-all}
+.plan-guide .pg-tel b{flex:0 0 48px;color:var(--text);font-size:12.5px;font-weight:800}
+.plan-guide .pg-tel.on{border-color:var(--brand);background:var(--brand-soft);box-shadow:inset 0 0 0 1px var(--brand)}
+.plan-guide .pg-tel.on b{color:var(--brand)}
+.plan-guide .pg-tel.on span{font-weight:700}
+.plan-guide .pg-foot{margin:12px 0 0;font-size:11px;color:var(--muted);line-height:1.6;word-break:keep-all}
+.plan-guide .pg-foot b{color:var(--brand);font-weight:800}
+@media(max-width:360px){ .plan-guide .pg-head{flex-wrap:wrap} .plan-guide .pg-tel b{flex-basis:42px} }
 
 /* ---- 2026-12-16 개편: 요금제 설명·개통 안내·키즈 안내 ---- */
 .card-badge{position:absolute;left:8px;bottom:8px;background:#7c2d12;color:#fff;font-size:10px;font-weight:800;letter-spacing:.02em;padding:3px 7px;border-radius:999px}
