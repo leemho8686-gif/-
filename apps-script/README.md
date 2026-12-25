@@ -1,6 +1,7 @@
 # 쇼핑몰 CRM — Apps Script 백엔드
 
-메카폰 온라인직영점(`https://phonely.co.kr`)의 주문 서버입니다. 기존 「phonely 주문접수」 웹앱을 **그대로 대체**하면서, 관리자 화면(`admin.html` = **쇼핑몰 CRM**)이 쓰는 `list` / `update` 기능을 추가한 전체 코드입니다.
+메카폰 온라인직영점(`https://phonely.co.kr`)과 메카폰 본사직영점(`https://meccaphone.shop`)의 주문 서버입니다.
+**2026-12-25 A안** — 같은 Apps Script·같은 시트에 `site` 구분(`PHONELY` 기본 / `HQ` 본사몰)을 더해 두 몰을 함께 받습니다. 뉴쇼핑몰(포넬리) 쪽 동작·시트 1~30열은 그대로입니다. 기존 「phonely 주문접수」 웹앱을 **그대로 대체**하면서, 관리자 화면(`admin.html` = **쇼핑몰 CRM**)이 쓰는 `list` / `update` 기능을 추가한 전체 코드입니다.
 
 ## 0. 현재 운영 정보 (2026-12-16 배포)
 
@@ -74,19 +75,24 @@ admin.html              ← 쇼핑몰 CRM 관리자 화면 (저장소 루트, /a
 |---|---|---|---|
 | `create` (`submit` 동일) | 고객 주문 접수 | `data` = 주문 JSON 문자열 | `{ok, no, at, mail}` / 중복 시 `{ok, no, at, dup:true}` |
 | `track` | 고객 주문 조회 | `no`, `phone`(뒤 4자리) | `{ok, order:{no,status,statusAt,at,name(마스킹),tel,model,cap,color,order,plan,planPrice,devicePay,monthly,disc,halbu,receipt,branch,step,cancel}}` |
-| `list` | 쇼핑몰 CRM 목록 | `key`, (선택) `from`,`to`,`tel`,`order`,`status`,`branch`,`q`,`limit`,`offset` | `{ok, v, today, month, total, matched, count, hasMore, summary, orders:[…]}` |
+| `list` | 쇼핑몰 CRM 목록 | `key`, (선택) `from`,`to`,`tel`,`order`,`status`,`branch`,**`site`**(`HQ`/`PHONELY`, 생략 시 전체),`q`,`limit`,`offset` | `{ok, v, today, month, total, matched, count, hasMore, summary, orders:[…]}` |
 | `update` | 쇼핑몰 CRM 수정 | `key`, `no`, `status`, `cancelReason`, `openMemo`, `log`, `contactLog`, `by` | `{ok, changed:[…], message, at, order:{…}}` |
-| `qna` | 고객 1:1 문의 접수 | `data` = `{name, phone, text, secret}` JSON 문자열 (또는 낱개 파라미터) | `{ok, id, at}` |
+| `qna` | 고객 1:1 문의 접수 | `data` = `{name, phone, text, secret, site}` JSON 문자열 (또는 낱개 파라미터) | `{ok, id, at, site}` |
 | `qnaTrack` | 고객 문의 조회 | `id`, `phone`(뒤 4자리) | `{ok, inq:{id, at, status, name(마스킹), text, secret, answer, answerAt}}` |
-| `qnaList` | 쇼핑몰 CRM 문의 목록 | `key`, (선택) `from`,`to`,`status`,`q`,`limit`,`offset` | `{ok, total, matched, count, hasMore, summary, inquiries:[…]}` |
+| `qnaList` | 쇼핑몰 CRM 문의 목록 | `key`, (선택) `from`,`to`,`status`,`site`,`q`,`limit`,`offset` | `{ok, total, matched, count, hasMore, summary, inquiries:[…]}` |
 | `qnaUpdate` | 쇼핑몰 CRM 답변·상태 | `key`, `id`, `status`, `answer`, `memo`, `by` | `{ok, changed:[…], message, at, inq:{…}}` |
-| `storeRegister` (`store` 동일) | 「매장에 등록하기」 접수 — 개인정보 없음 | `data` = `{model, devId, tel, order, cap, color, plan, planPrice, disc, halbu, gp, pp, devicePay, monthly, branch, ref}` JSON 문자열 | `{ok, no, at}` / 같은 조건 60초 내 재요청 시 `{ok, no, at, dup:true}` |
-| `ping` | 연결 확인 | – | `{ok, v, svc:"phonely-order", crm:1, qna:1, store:1}` |
+| `storeRegister` (`store` 동일) | 「매장에 등록하기」·「개통 신청하기」 접수 — 개인정보 없음 | `data` = `{model, devId, tel, order, cap, color, plan, planPrice, disc, halbu, gp, pp, devicePay, monthly, branch, ref, **site**, **delivery_method**}` JSON 문자열 | `{ok, no, at, site, delivery_method}` / 같은 조건 60초 내 재요청 시 `{ok, no, at, dup:true}` |
+| `track` | 고객 주문 조회 | `no`, `phone`(뒤 4자리 — `MP…`만 필요, `HQ-…`는 생략) | `{ok, order:{…, site, delivery_method}}` |
+| `ping` | 연결 확인 | – | `{ok, v, svc:"phonely-order", crm:1, qna:1, store:1, hq:1}` |
 
 ### `list` 주문 객체 필드
-`no, at, atRaw, atMs, date, status, statusGroup, statusAt, name, phone, birth, tel, telCode, model, cap, color, order, plan, planPrice, disc, halbu, gp, pp, devicePay, monthly, receipt, branch, internet, ref, memo, cancelReason, openMemo, contactLog, updatedAt, kind, isStore, row`
+`no, at, atRaw, atMs, date, status, statusGroup, statusAt, name, phone, birth, tel, telCode, model, cap, color, order, plan, planPrice, disc, halbu, gp, pp, devicePay, monthly, receipt, branch, internet, ref, memo, cancelReason, openMemo, contactLog, updatedAt, kind, isStore, site, isHQ, delivery_method, row`
 
-- `storeRegister` 로 들어온 건은 `kind:"매장 등록"`, `isStore:true` 이고 이름·연락처·생년월일이 빈 값입니다. 상태 변경(`update`)·목록·집계는 일반 주문과 동일하게 동작합니다.
+- `storeRegister` 로 들어온 건은 이름·연락처·생년월일이 빈 값입니다. 상태 변경(`update`)·목록·집계는 일반 주문과 동일하게 동작합니다.
+- **site 구분**
+  - `PHONELY`(기본, 뉴쇼핑몰) — `kind:"매장 등록"`, `isStore:true`, 접수번호 `MP…`, `branch`(상담지점) 필수, `receipt`(수령방법 21번)=`매장 등록`.
+  - `HQ`(본사몰) — `kind:"온라인 신청"`, `isHQ:true`, 접수번호 **`HQ-…`**, `branch` 없이 `delivery_method`(`택배 수령` / `서울 지역 퀵 수령`) 필수, 21번 `수령방법`=배송 방법, 31번 `사이트`=`HQ`, 32번 `수령방법`=같은 배송 방법.
+  - 기존 행처럼 31번이 비어 있으면 `PHONELY` 로 봅니다.
 
 `summary` = `{total, today, month, amount, monthAmount, todayAmount, monthly, byStatus:{접수,개통중,개통완료,취소}, open, done, canceled}` — `amount`는 **취소 제외 할부원금 합계**입니다.
 
@@ -135,9 +141,11 @@ admin.html              ← 쇼핑몰 CRM 관리자 화면 (저장소 루트, /a
 | 9 | 모델 | 18 | — | **27** | **개통·배송메모** |
 |  |  |  |  | **28** | **연락이력** |
 |  |  |  |  | **29** | **최종수정** |
-|  |  |  |  | **30** | **구분** (`매장 등록` / 빈칸=일반 주문) |
+|  |  |  |  | **30** | **구분** (`매장 등록` / `온라인 신청` / 빈칸=일반 주문) |
+|  |  |  |  | **31** | **사이트** (`HQ` / `PHONELY`, 빈칸=PHONELY) |
+|  |  |  |  | **32** | **수령방법** (본사몰 배송 방법 `택배 수령`/`서울 지역 퀵 수령`) |
 
-- 26~30번은 `list`/`update`/`storeRegister` 가 처음 호출될 때 자동으로 만들고 헤더를 넣습니다. (기존 25컬럼·데이터는 건드리지 않음)
+- 26~32번은 `list`/`update`/`storeRegister` 가 처음 호출될 때 자동으로 만들고 헤더를 넣습니다. (기존 25컬럼·데이터는 건드리지 않음)
 - 시트에서 **상태(3번)를 직접 바꿔도** 기존과 같이 4번(상태변경) 시각과 행 색이 자동 갱신됩니다(`onEdit`).
 
 ### 1:1문의 시트 (`1:1문의`)
@@ -152,7 +160,7 @@ admin.html              ← 쇼핑몰 CRM 관리자 화면 (저장소 루트, /a
 | 4 | 상태변경 | 11 | 답변자 |
 | 5 | 이름 | 12 | 내부메모(고객에게 안 보임) |
 | 6 | 연락처 | 13 | 최종수정 |
-| 7 | 문의내용 | | |
+| 7 | 문의내용 | 14 | **사이트** (`HQ`/`PHONELY`) |
 
 - 상태를 **답변완료**로 바꾸면 답변시각·답변자가 기록되고, 답변만 저장해도 자동으로 답변완료가 됩니다.
 - 고객은 사이트 「내 문의」에서 **문의번호 + 연락처 뒤 4자리**로 답변을 확인합니다(`qnaTrack`). 내부메모는 내려주지 않습니다.
@@ -167,6 +175,8 @@ admin.html              ← 쇼핑몰 CRM 관리자 화면 (저장소 루트, /a
 - `crmSelfCheck()` — 속성 설정 여부, 시트 존재, 1~29번 헤더, 주문 건수, 상태 분포를 출력(읽기 전용)
 - `crmListCheck()` — `list` 를 실제로 호출해 건수·요약을 출력(읽기 전용)
 - `crmUpdateCheck('MP20261216-XXXX', '개통중')` — **인자로 준 주문만** 실제로 수정(쓰기). 테스트 주문으로만 실행하세요.
+- `hqSelfCheck()` — 31~32번(사이트·수령방법) 헤더, 사이트별·수령방법별 건수 (읽기 전용)
+- `hqListCheck()` — `list` 전체 = HQ + PHONELY 합계인지, 각 행의 `site`·`delivery_method` 확인 (읽기 전용)
 
 ---
 
@@ -193,3 +203,15 @@ admin.html              ← 쇼핑몰 CRM 관리자 화면 (저장소 루트, /a
 - CSV 내려받기는 현재 화면에 걸러진 목록을 그대로 저장합니다(엑셀 호환 BOM 포함).
 - 주문 접수 시 `CacheService` 로 같은 연락처·같은 모델의 중복 접수(3분)와 10분 내 6회 초과를 막는 기존 로직을 그대로 유지했습니다.
 - 이름·모델 등 텍스트가 `=`, `+`, `-`, `@` 로 시작하면 시트 수식으로 해석되지 않도록 앞에 `'` 를 붙입니다(수식 삽입 방지).
+
+
+---
+
+## 9. 본사몰(`https://meccaphone.shop`) A안 연결 (2026-12-25, v `2026-12-25-hq1`)
+
+- **접수**: 본사몰 `개통 신청하기` → `storeRegister` + `site:'HQ'` + `delivery_method`(`택배 수령`/`서울 지역 퀵 수령`) → 접수번호 `HQ-YYYYMMDD-XXXX`, 시트 30번 `구분`=`온라인 신청`, 31번 `사이트`=`HQ`, 32번 `수령방법`, 21번 `수령방법`=배송 방법. 개인정보 없음(이름·연락처·생년월일 빈 값).
+- **조회**: 본사몰 「주문/개통 조회」는 `track` + `no`만으로 조회(연락처 불필요, 저장된 개인정보 없음). 응답에 `site`, `delivery_method`가 함께 옵니다.
+- **1:1 문의**: 본사몰 Q&A → `qna` + `site:'HQ'` → `1:1문의` 시트 14번 `사이트`=`HQ`. `qnaList`에 `site` 필터, 응답 행에 `site`.
+- **관리자 화면(`admin.html`)**: 상단 사이트 필터 `전체 / 본사몰(HQ) / 포넬리`, 주문·문의 행에 `HQ` 배지, 상세에 `사이트`·`배송방법` 표시. `list`/`qnaList`를 사이트 필터 없이 부르면 HQ 포함 전체가 내려오므로 기존 30분 감시도 그대로 HQ 접수를 잡습니다.
+- **하위호환**: `site`를 보내지 않는 기존 `phonely.co.kr` 주문·매장 등록·문의는 100% 이전과 동일(응답에 `site:'PHONELY'` 등 필드만 추가).
+- 배포 후 편집기에서 `hqSelfCheck()` → `crmSelfCheck()` → `hqListCheck()` 순으로 확인하세요. 공개 확인은 `/exec?action=ping` 의 `v`가 `2026-12-25-hq1`, `hq:1` 인지로 판단합니다.
