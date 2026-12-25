@@ -138,6 +138,12 @@ select.f:focus{outline:none;border-color:var(--gold-deep);box-shadow:0 0 0 3px v
 .chip.on{background:var(--ink);border-color:var(--ink);color:#f7f3ea}
 .chip b{margin-left:5px;font-weight:800;font-variant-numeric:tabular-nums}
 .chip.on b{color:var(--gold)}
+/* 사이트 구분 — 본사몰(HQ) 배지 · 필터 */
+.sbadge{display:inline-block;font-size:10px;font-weight:900;letter-spacing:.02em;padding:1px 6px;border-radius:5px;
+  background:#e8352b;color:#fff;vertical-align:middle;margin-right:5px;line-height:1.5}
+.sfilter{margin:0 0 10px}
+.sfilter .chip[data-site="HQ"].on{background:#e8352b;border-color:#e8352b;color:#fff}
+.sfilter .chip[data-site="HQ"].on b{color:#fff}
 .search{position:relative;flex:1 1 220px;min-width:180px}
 .search input{width:100%;height:36px;border:1px solid var(--line2);border-radius:9px;background:var(--surface2);
   padding:0 12px 0 32px;font-size:13px;font-weight:600;outline:none}
@@ -307,7 +313,7 @@ td .sub{display:block;font-size:11px;color:var(--dim);font-weight:600;white-spac
     <div class="topbar-in">
       <div class="brand">
         <img src="./assets/logo.png" alt="">
-        <div><b>쇼핑몰 CRM</b><span>휴대폰성지 메카폰 · 방문 신청 관리</span></div>
+        <div><b>쇼핑몰 CRM</b><span>뉴쇼핑몰(포넬리) · 본사몰(HQ) 주문·문의 관리</span></div>
       </div>
       <nav class="tb-nav" id="tbNav" aria-label="화면 전환">
         <button type="button" class="on" data-view="orders">주문 관리</button>
@@ -328,6 +334,7 @@ td .sub{display:block;font-size:11px;color:var(--dim);font-weight:600;white-spac
     <section class="kpis" id="kpis" aria-label="주문 요약"></section>
 
     <section class="panel" aria-label="필터">
+      <div class="chips sfilter" id="siteBar" aria-label="사이트 구분"></div>
       <div class="chips" id="statusBar" style="margin:0 0 10px" aria-label="상태별 건수"></div>
       <div class="f-row">
         <span class="f-label">기간</span>
@@ -384,6 +391,7 @@ td .sub{display:block;font-size:11px;color:var(--dim);font-weight:600;white-spac
     <section class="kpis kpis-qna" id="qnKpis" aria-label="문의 요약"></section>
 
     <section class="panel" aria-label="문의 필터">
+      <div class="chips sfilter" id="qnSiteBar" aria-label="사이트 구분"></div>
       <div class="chips" id="qnStatusBar" style="margin:0 0 10px" aria-label="상태별 건수"></div>
       <div class="f-row">
         <span class="f-label">기간</span>
@@ -484,6 +492,10 @@ var CRM = (function () {
                        '개통 완료': '개통완료', '취소': '취소'};
   var STEP_CLS = {'접수': 'b-recv', '개통중': 'b-open', '개통완료': 'b-done', '취소': 'b-cancel'};
   var TEL_LABELS = {'SKT': 'SKT', 'KT': 'KT', 'LGU': 'LG U+', 'LGU+': 'LG U+', 'LG U+': 'LG U+'};
+  /* 사이트 구분 — HQ=본사몰(meccaphone.shop), PHONELY=뉴쇼핑몰(phonely.co.kr) */
+  var SITES = ['ALL', 'HQ', 'PHONELY'];
+  var SITE_LABELS = {'ALL': '전체', 'HQ': '본사몰(HQ)', 'PHONELY': '포넬리'};
+  var SITE_FULL = {'HQ': '본사몰 (HQ)', 'PHONELY': '포넬리 (PHONELY)'};
 
   /* ───────── 저장소 ───────── */
   function sGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
@@ -577,6 +589,7 @@ var CRM = (function () {
       if (f.order && f.order !== 'ALL' && o.order !== f.order) return false;
       if (f.status && f.status !== 'ALL' && stepOf(o) !== f.status) return false;
       if (f.branch && f.branch !== 'ALL' && (o.branch || '') !== f.branch) return false;
+      if (f.site && f.site !== 'ALL' && o.site !== f.site) return false;
       if (q) {
         var hay = (o.no + ' ' + o.name + ' ' + o.model + ' ' + (o.plan || '') + ' ' + (o.kind || '')).toLowerCase();
         var hit = hay.indexOf(q) >= 0 || (qd.length >= 3 && onlyDigits(o.phone).indexOf(qd) >= 0);
@@ -774,6 +787,9 @@ var CRM = (function () {
     if (!x.phone) x.phone = '';
     if (!x.name) x.name = '';
     if (!x.kind) x.kind = '';
+    x.site = String(x.site || '').toUpperCase() === 'HQ' ? 'HQ' : 'PHONELY';
+    x.isHq = x.site === 'HQ';
+    x.delivery_method = String(x.delivery_method || '');
     x.isStore = (x.kind === '매장 등록' || x.kind === '매장등록' || x.isStore === true);
     x.tel = TEL_LABELS[telCodeOf(x)] || x.tel || '';
     x.statusGroup = stepOf(x);
@@ -783,11 +799,11 @@ var CRM = (function () {
   /* ───────── 화면 상태 ───────── */
   var state = {
     orders: [], today: todayStr(), month: monthStr(), loaded: false, loading: false,
-    shown: 60, pageSize: 60, current: null, filter: {from: '', to: '', model: 'ALL', tel: 'ALL', order: 'ALL', status: 'ALL', branch: 'ALL', q: ''},
+    shown: 60, pageSize: 60, current: null, filter: {from: '', to: '', model: 'ALL', tel: 'ALL', order: 'ALL', status: 'ALL', branch: 'ALL', site: 'ALL', q: ''},
     updatedAt: null,
     view: 'orders',
     qna: {list: [], loaded: false, loading: false, shown: 40, pageSize: 40, current: null,
-          filter: {from: '', to: '', status: 'ALL', q: ''}}
+          filter: {from: '', to: '', status: 'ALL', site: 'ALL', q: ''}}
   };
 
   /* ───────── 1:1 문의 상태 ───────── */
@@ -817,14 +833,32 @@ var CRM = (function () {
     var g = stepOf(o);
     return '<span class="badge ' + STEP_CLS[g] + '">' + esc(o.status || STEP_TO_SHEET[g]) + '</span>';
   }
+  function siteBadge(o) {
+    return (o && o.site === 'HQ') ? '<span class="sbadge" title="메카폰 본사몰(meccaphone.shop) 신청">HQ</span>' : '';
+  }
+  function siteCounts(list) {
+    var c = {ALL: list.length, HQ: 0, PHONELY: 0};
+    list.forEach(function (o) { if (o.site === 'HQ') c.HQ++; else c.PHONELY++; });
+    return c;
+  }
+  function customerHTML(o) {
+    if (o.isStore) return '<b>매장 등록</b><span class="sub">개인정보 없음</span>';
+    if (!o.name && !o.phone) return '<b>' + (o.isHq ? '본사몰 신청' : '주문') + '</b><span class="sub">개인정보 없음</span>';
+    return '<b>' + esc(o.name) + '</b><span class="sub">' + esc(dashPhone(o.phone)) + '</span>';
+  }
+  function customerCardHTML(o) {
+    if (o.isStore) return '매장 등록 <span style="font-size:12px;color:var(--muted);font-weight:600">개인정보 없음</span>';
+    if (!o.name && !o.phone) return (o.isHq ? '본사몰 신청' : '주문') + ' <span style="font-size:12px;color:var(--muted);font-weight:600">개인정보 없음 · ' + esc(o.delivery_method || o.receipt || '-') + '</span>';
+    return esc(o.name) + ' <span style="font-size:12px;color:var(--muted);font-weight:600">' + esc(dashPhone(o.phone)) + '</span>';
+  }
 
   function tableHTML(rows) {
     return rows.map(function (o) {
       var g = stepOf(o);
       return '<tr data-no="' + esc(o.no) + '" tabindex="0">' +
         '<td class="c-at"><b>' + esc(shortAt(o)) + '</b>' + (o.statusAt ? '<span class="sub">변경 ' + esc(o.statusAt.slice(5)) + '</span>' : '') + '</td>' +
-        '<td class="c-no mono">' + esc(o.no) + '</td>' +
-        '<td>' + (o.isStore ? '<b>매장 등록</b><span class="sub">개인정보 없음</span>' : '<b>' + esc(o.name) + '</b><span class="sub">' + esc(dashPhone(o.phone)) + '</span>') + '</td>' +
+        '<td class="c-no mono">' + siteBadge(o) + esc(o.no) + '</td>' +
+        '<td>' + customerHTML(o) + '</td>' +
         '<td><b>' + esc(o.model) + '</b><span class="sub">' + esc([o.cap, o.color].filter(Boolean).join(' · ')) + '</span></td>' +
         '<td><span class="tag">' + esc(o.tel) + '</span> ' + esc(o.order) + '<span class="sub">' + esc(o.plan) + '</span></td>' +
         '<td class="c-amt"><b>' + num(o.devicePay) + '원</b><span class="sub">월 ' + num(o.monthly) + '원</span></td>' +
@@ -837,8 +871,8 @@ var CRM = (function () {
   function cardsHTML(rows) {
     return rows.map(function (o) {
       return '<li data-no="' + esc(o.no) + '" tabindex="0" role="button" aria-label="' + esc(o.no + ' ' + (o.name || (o.isStore ? '매장 등록' : ''))) + '">' +
-        '<div class="ch"><span class="no mono">' + esc(o.no) + '</span>' + badgeHTML(o) + '</div>' +
-        '<div class="nm">' + (o.isStore ? '매장 등록 <span style="font-size:12px;color:var(--muted);font-weight:600">개인정보 없음</span>' : esc(o.name) + ' <span style="font-size:12px;color:var(--muted);font-weight:600">' + esc(dashPhone(o.phone)) + '</span>') + '</div>' +
+        '<div class="ch"><span class="no mono">' + siteBadge(o) + esc(o.no) + '</span>' + badgeHTML(o) + '</div>' +
+        '<div class="nm">' + customerCardHTML(o) + '</div>' +
         '<div class="md">' + esc(o.model) + ' ' + esc(o.cap) + ' · ' + esc(o.tel) + ' ' + esc(o.order) + '</div>' +
         '<div class="ft"><span>' + esc(shortAt(o)) + '</span><span>·</span><span>' + esc(o.receipt || '') + '</span><b>' + num(o.devicePay) + '원</b></div>' +
         '</li>';
@@ -865,6 +899,7 @@ var CRM = (function () {
   function drawerHTML(o, ui) {
     var g = stepOf(o);
     var props = {
+      '사이트': esc(SITE_FULL[o.site] || SITE_FULL.PHONELY),
       '접수시각': esc(o.at || ''),
       '통신사': esc(o.tel),
       '가입유형': esc(o.order),
@@ -878,6 +913,7 @@ var CRM = (function () {
       '할부원금': num(o.devicePay) + '원',
       '월 납부': num(o.monthly) + '원',
       '수령방법': esc(o.receipt || ''),
+      '배송방법': esc(o.delivery_method || ''),
       '상담지점': esc(o.branch || ''),
       '인터넷+TV': esc(o.internet || '미신청'),
       '생년월일': esc(o.birth || ''),
@@ -891,6 +927,7 @@ var CRM = (function () {
     return '' +
       '<div class="dw-hd">' +
         badgeHTML(o) +
+        siteBadge(o) +
         '<span class="no mono">' + esc(o.no) + '</span>' +
         '<button class="x" data-close aria-label="닫기">×</button>' +
       '</div>' +
@@ -899,7 +936,9 @@ var CRM = (function () {
           '<h4>고객</h4>' +
           (o.isStore
             ? '<p class="hint">매장 등록 건 — 이름·연락처·생년월일 등 개인정보 없이 접수되었습니다.</p>'
-            : kvHTML('이름', o.name) + kvHTML('연락처', dashPhone(o.phone), '<a href="tel:' + esc(onlyDigits(o.phone)) + '">' + esc(dashPhone(o.phone)) + '</a>')) +
+            : (!o.name && !o.phone
+              ? '<p class="hint">' + (o.isHq ? '본사몰 온라인 신청 건' : '주문') + ' — 이름·연락처·생년월일 등 개인정보 없이 접수되었습니다. 수령 방법: ' + esc(o.delivery_method || o.receipt || '-') + '</p>'
+              : kvHTML('이름', o.name) + kvHTML('연락처', dashPhone(o.phone), '<a href="tel:' + esc(onlyDigits(o.phone)) + '">' + esc(dashPhone(o.phone)) + '</a>'))) +
           kvHTML('수령방법', o.receipt) +
           kvHTML('상담지점', o.branch) +
         '</section>' +
@@ -971,6 +1010,15 @@ var CRM = (function () {
       }).join('');
     }
     paintStatusChips();
+    renderSiteBar();
+  }
+  function renderSiteBar() {
+    var bar = $('#siteBar');
+    if (!bar) return;
+    var c = siteCounts(state.orders);
+    bar.innerHTML = SITES.map(function (s) {
+      return '<button class="chip' + (state.filter.site === s ? ' on' : '') + '" data-site="' + s + '">' + SITE_LABELS[s] + '<b>' + num(c[s] || 0) + '</b></button>';
+    }).join('');
   }
   function paintStatusChips() {
     $$('#statusBar .chip').forEach(function (c) {
@@ -1216,6 +1264,7 @@ var CRM = (function () {
       order: $('#fOrder').value || 'ALL',
       status: $('#fStatus').value || 'ALL',
       branch: $('#fBranch').value || 'ALL',
+      site: state.filter.site || 'ALL',
       q: $('#fQ').value || ''
     };
     state.shown = state.pageSize;
@@ -1253,6 +1302,7 @@ var CRM = (function () {
       if (f.from && dt < f.from) return false;
       if (f.to && dt > f.to) return false;
       if (f.status && f.status !== 'ALL' && qnStep(o) !== f.status) return false;
+      if (f.site && f.site !== 'ALL' && o.site !== f.site) return false;
       if (q) {
         var hay = (o.no + ' ' + o.name + ' ' + (o.text || '') + ' ' + (o.answer || '')).toLowerCase();
         var hit = hay.indexOf(q) >= 0 || (qd.length >= 3 && onlyDigits(o.phone).indexOf(qd) >= 0);
@@ -1272,7 +1322,7 @@ var CRM = (function () {
   function qnRowHTML(o) {
     return '<tr data-qn="' + esc(o.no) + '" tabindex="0">' +
       '<td class="c-at"><b>' + esc(shortAt(o)) + '</b>' + (o.statusAt ? '<span class="sub">변경 ' + esc(String(o.statusAt).slice(5)) + '</span>' : '') + '</td>' +
-      '<td class="c-no mono">' + esc(o.no) + (o.secret ? '<span class="sub tag tag-secret" style="margin-top:2px">비밀</span>' : '') + '</td>' +
+      '<td class="c-no mono">' + siteBadge(o) + esc(o.no) + (o.secret ? '<span class="sub tag tag-secret" style="margin-top:2px">비밀</span>' : '') + '</td>' +
       '<td><b>' + esc(o.name) + '</b><span class="sub">' + esc(dashPhone(o.phone)) + '</span></td>' +
       '<td class="c-qn"><span class="txt">' + esc(o.text) + '</span>' +
         (o.answer ? '<span class="sub">답변 ' + esc(trunc(o.answer, 40)) + '</span>' : '') + '</td>' +
@@ -1281,7 +1331,7 @@ var CRM = (function () {
   }
   function qnCardHTML(o) {
     return '<li data-qn="' + esc(o.no) + '" tabindex="0" role="button" aria-label="' + esc(o.no + ' ' + o.name) + '">' +
-      '<div class="ch"><span class="no mono">' + esc(o.no) + '</span>' + qnBadgeHTML(o) + '</div>' +
+      '<div class="ch"><span class="no mono">' + siteBadge(o) + esc(o.no) + '</span>' + qnBadgeHTML(o) + '</div>' +
       '<div class="nm">' + esc(o.name) + ' <span style="font-size:12px;color:var(--muted);font-weight:600">' + esc(dashPhone(o.phone)) + '</span></div>' +
       '<div class="md">' + esc(trunc(o.text, 70)) + '</div>' +
       '<div class="ft"><span>' + esc(shortAt(o)) + '</span><span>·</span><span>' + (o.secret ? '비밀 문의' : '공개 문의') + '</span></div>' +
@@ -1312,6 +1362,15 @@ var CRM = (function () {
       badge.textContent = String(wait);
       badge.classList.toggle('hide', !wait);
     }
+    renderQnSiteBar();
+  }
+  function renderQnSiteBar() {
+    var bar = $('#qnSiteBar');
+    if (!bar) return;
+    var c = siteCounts(state.qna.list);
+    bar.innerHTML = SITES.map(function (s) {
+      return '<button class="chip' + (state.qna.filter.site === s ? ' on' : '') + '" data-site="' + s + '">' + SITE_LABELS[s] + '<b>' + num(c[s] || 0) + '</b></button>';
+    }).join('');
   }
   function renderQnList() {
     var rows = qnFiltered(), shown = rows.slice(0, state.qna.shown);
@@ -1343,7 +1402,11 @@ var CRM = (function () {
         if (done) done(false);
         return;
       }
-      state.qna.list = res.inquiries || [];
+      state.qna.list = (res.inquiries || []).map(function (o) {
+        o.site = String(o.site || '').toUpperCase() === 'HQ' ? 'HQ' : 'PHONELY';
+        o.isHq = o.site === 'HQ';
+        return o;
+      });
       state.qna.loaded = true;
       state.qna.shown = state.qna.pageSize;
       renderQnAll();
@@ -1370,6 +1433,7 @@ var CRM = (function () {
     return '' +
       '<div class="qn-sec"><h4>문의 정보</h4>' +
         kvHTML('문의번호', o.no) +
+        kvHTML('사이트', SITE_FULL[o.site] || SITE_FULL.PHONELY) +
         kvHTML('접수시각', o.at) +
         kvHTML('고객', o.name) +
         kvHTML('연락처', o.phone, '<a href="tel:' + esc(onlyDigits(o.phone)) + '">' + esc(dashPhone(o.phone)) + '</a>') +
@@ -1458,10 +1522,10 @@ var CRM = (function () {
   function exportQnCsv() {
     var rows = qnFiltered();
     if (!rows.length) { toast('내려받을 문의가 없습니다'); return; }
-    var head = ['문의번호', '접수시각', '상태', '이름', '연락처', '비밀', '문의내용', '답변', '답변시각', '답변자', '내부메모', '최종수정'];
+    var head = ['문의번호', '접수시각', '상태', '이름', '연락처', '비밀', '문의내용', '답변', '답변시각', '답변자', '내부메모', '최종수정', '사이트'];
     var body = rows.map(function (o) {
       return [o.no, o.at, qnStep(o), o.name, dashPhone(o.phone), o.secret ? '비밀' : '공개', o.text,
-              o.answer, o.answerAt, o.answerBy, o.memo, o.updatedAt].map(csvCell).join(',');
+              o.answer, o.answerAt, o.answerBy, o.memo, o.updatedAt, o.site === 'HQ' ? '본사몰(HQ)' : '포넬리'].map(csvCell).join(',');
     });
     var blob = new Blob(['\ufeff' + [head.join(',')].concat(body).join('\r\n')], {type: 'text/csv;charset=utf-8'});
     var a = document.createElement('a');
@@ -1495,10 +1559,11 @@ var CRM = (function () {
   }
   function buildCsv(rows) {
     var head = ['주문번호', '접수일시', '상태', '이름', '연락처', '생년월일', '통신사', '가입유형', '모델', '용량', '색상',
-                '요금제', '월정액', '할부원금', '월납부', '수령방법', '상담지점', '취소사유', '개통메모', '최종수정', '구분'];
+                '요금제', '월정액', '할부원금', '월납부', '수령방법', '상담지점', '취소사유', '개통메모', '최종수정', '구분', '사이트', '배송방법'];
     var body = rows.map(function (o) {
       return [o.no, o.at, o.status, o.name, dashPhone(o.phone), o.birth, o.tel, o.order, o.model, o.cap, o.color,
-              o.plan, o.planPrice, o.devicePay, o.monthly, o.receipt, o.branch, o.cancelReason, o.openMemo, o.updatedAt, o.kind || '주문']
+              o.plan, o.planPrice, o.devicePay, o.monthly, o.receipt, o.branch, o.cancelReason, o.openMemo, o.updatedAt, o.kind || '주문',
+              o.site === 'HQ' ? '본사몰(HQ)' : '포넬리', o.delivery_method || '']
         .map(csvCell).join(',');
     });
     return '\ufeff' + [head.join(',')].concat(body).join('\r\n');
@@ -1597,7 +1662,17 @@ var CRM = (function () {
     $('#qnReset').addEventListener('click', function () {
       $('#qnQ').value = ''; $('#qnFrom').value = ''; $('#qnTo').value = '';
       state.qna.filter.status = 'ALL';
+      state.qna.filter.site = 'ALL';
+      renderQnKPI();
       qnReadFilters();
+    });
+    $('#qnSiteBar').addEventListener('click', function (e) {
+      var b = e.target.closest('.chip');
+      if (!b) return;
+      state.qna.filter.site = b.getAttribute('data-site') || 'ALL';
+      state.qna.shown = state.qna.pageSize;
+      renderQnKPI();
+      renderQnList();
     });
     $('#qnStatusBar').addEventListener('click', function (e) {
       var b = e.target.closest('.chip');
@@ -1655,10 +1730,20 @@ var CRM = (function () {
     $('#btnReset').addEventListener('click', function () {
       $('#fQ').value = ''; $('#fFrom').value = ''; $('#fTo').value = '';
       ['#fModel', '#fTel', '#fOrder', '#fStatus', '#fBranch'].forEach(function (s) { $(s).value = 'ALL'; });
+      state.filter.site = 'ALL';
       $$('#quickRange .chip').forEach(function (c) { c.classList.toggle('on', c.getAttribute('data-range') === 'all'); });
       readFilters();
+      renderSiteBar();
     });
     $('#btnCsv').addEventListener('click', exportCsv);
+    $('#siteBar').addEventListener('click', function (e) {
+      var b = e.target.closest('.chip');
+      if (!b) return;
+      state.filter.site = b.getAttribute('data-site') || 'ALL';
+      state.shown = state.pageSize;
+      readFilters();
+      renderSiteBar();
+    });
     $('#statusBar').addEventListener('click', function (e) {
       var b = e.target.closest('.chip');
       if (!b) return;
@@ -1706,7 +1791,9 @@ var CRM = (function () {
     drawerHTML: drawerHTML, logItemsHTML: logItemsHTML, buildCsv: buildCsv,
     qnStep: qnStep, qnSummary: qnSummary, qnRowHTML: qnRowHTML, qnCardHTML: qnCardHTML, qnKpiHTML: qnKpiHTML,
     qnaDetailHTML: qnaDetailHTML, switchView: switchView,
-    mockSeed: mockSeed, mockQnaList: mockQnaList, cfg: cfg, state: state, boot: boot
+    mockSeed: mockSeed, mockQnaList: mockQnaList, cfg: cfg, state: state, boot: boot,
+    siteBadge: siteBadge, customerHTML: customerHTML, customerCardHTML: customerCardHTML, siteCounts: siteCounts,
+    SITES: SITES, SITE_LABELS: SITE_LABELS
   };
 
   if (typeof document !== 'undefined' && document.getElementById && document.getElementById('loginView')) {

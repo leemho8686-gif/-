@@ -14,7 +14,10 @@
  *    - action=qnaTrack   : 고객 1:1 문의 조회 (문의번호 + 연락처 뒤 4자리)
  *    - action=qnaList    : 관리자 키 검증 후 1:1 문의 목록 + 요약
  *    - action=qnaUpdate  : 관리자 키 검증 후 문의 상태·답변·내부메모 저장
- *    - action=storeRegister : 「매장에 등록하기」 접수 (개인정보 없이 매장·단말기·조건만 접수, 키 불필요)
+ *    - action=storeRegister : 「개통 신청하기」 접수 (개인정보 없이 매장·단말기·조건만 접수, 키 불필요)
+ *        · site 생략/'PHONELY' → 뉴쇼핑몰(phonely.co.kr): branch(매장) 필수, 접수번호 MP…, 구분 '매장 등록' (기존과 동일)
+ *        · site='HQ'          → 본사몰(meccaphone.shop): delivery_method('택배 수령'/'서울 지역 퀵 수령') 필수, branch 불필요,
+ *                               접수번호 HQ-…, 구분 '온라인 신청', 시트 31번 사이트='HQ' · 32번 수령방법 기록
  *
  * 3. 스크립트 속성(프로젝트 설정 → 스크립트 속성) — 최초 1회
  *    - SHEET_ID    : 주문 시트 ID (없으면 첫 주문 접수 때 자동 생성)
@@ -26,7 +29,7 @@
  * ─────────────────────────────────────────────────────────────
  */
 
-var V = '2026-12-19-store1';
+var V = '2026-12-25-hq1';
 
 /* ---------- 설정 ---------- */
 var SN = '주문';                 // 주문 시트 이름
@@ -46,11 +49,15 @@ var HD = ['접수시각', '주문번호', '상태', '상태변경', '이름', '�
           '색상', '가입유형', '요금제', '월정액', '할인방식', '할부', '공통지원금', '메카폰할인', '할부원금',
           '월납부', '수령방법', '상담지점', '인터넷', '유입', '메모'];
 
-/* ---------- 쇼핑몰 CRM 확장 컬럼 (26~30번, 기존 기능에 영향 없음) ---------- */
-var XH = ['취소사유', '개통·배송메모', '연락이력', '최종수정', '구분'];
-var XC_CANCEL = 26, XC_MEMO = 27, XC_LOG = 28, XC_UPD = 29, XC_KIND = 30;
-/* 구분 값 — 매장에 등록하기(개인정보 없음)로 접수된 건 */
+/* ---------- 쇼핑몰 CRM 확장 컬럼 (26~32번, 기존 기능에 영향 없음) ---------- */
+var XH = ['취소사유', '개통·배송메모', '연락이력', '최종수정', '구분', '사이트', '수령방법'];
+var XC_CANCEL = 26, XC_MEMO = 27, XC_LOG = 28, XC_UPD = 29, XC_KIND = 30, XC_SITE = 31, XC_DELIV = 32;
+/* 구분 값 — 매장에 등록하기(개인정보 없음)로 접수된 건 / 본사몰 온라인 신청 */
 var KIND_STORE = '매장 등록';
+var KIND_HQ = '온라인 신청';
+/* 사이트 구분 — 뉴쇼핑몰(phonely.co.kr)=PHONELY(기본값), 본사몰(meccaphone.shop)=HQ */
+var SITE_PHONELY = 'PHONELY', SITE_HQ = 'HQ';
+var DELIV_PARCEL = '택배 수령', DELIV_QUICK = '서울 지역 퀵 수령';
 
 /* 기존 고객 화면 기준 상태값 */
 var ST = ['접수 완료', '상담 중', '개통 진행', '발송 완료', '개통 완료', '취소'];
@@ -58,9 +65,9 @@ var ST = ['접수 완료', '상담 중', '개통 진행', '발송 완료', '개�
 /* ---------- 1:1 문의 시트 (별도 탭) ---------- */
 var QN = '1:1문의';                 // 문의 시트 이름
 var QH = ['접수시각', '문의번호', '상태', '상태변경', '이름', '연락처', '문의내용', '비밀',
-          '답변', '답변시각', '답변자', '내부메모', '최종수정'];
+          '답변', '답변시각', '답변자', '내부메모', '최종수정', '사이트'];
 var QC_NO = 2, QC_ST = 3, QC_STAT = 4, QC_NAME = 5, QC_TEL = 6, QC_TEXT = 7, QC_SECRET = 8,
-    QC_ANS = 9, QC_ANSAT = 10, QC_BY = 11, QC_MEMO = 12, QC_UPD = 13;
+    QC_ANS = 9, QC_ANSAT = 10, QC_BY = 11, QC_MEMO = 12, QC_UPD = 13, QC_SITE = 14;
 /* 문의 상태값 */
 var QST = ['답변대기', '답변중', '답변완료'];
 
@@ -91,7 +98,7 @@ function out_(e) {
     else if (a == 'qnaList') r = qnaLst_(p);
     else if (a == 'qnaUpdate') r = qnaUpd_(p);
     else if (a == 'storeRegister' || a == 'store' || a == 'storeCreate') r = srCrt_(p);
-    else if (a == 'ping') r = {ok: true, v: V, svc: 'phonely-order', crm: 1, qna: 1, store: 1};
+    else if (a == 'ping') r = {ok: true, v: V, svc: 'phonely-order', crm: 1, qna: 1, store: 1, hq: 1};
     else r = {ok: false, error: 'unknown action'};
   } catch (err) {
     r = {ok: false, error: String(err && err.message ? err.message : err)};
@@ -190,6 +197,17 @@ function tl_(t) { return ({SKT: 'SKT', KT: 'KT', LGU: 'LG U+'})[t] || t; }
 function ol_(o) { return ({NEW: '신규가입', PORT: '번호이동', UPGRADE: '기기변경'})[o] || o; }
 function dl_(d) { return (d == 'select' || d == 'selective') ? '선택약정' : '공통지원금'; }
 function hl_(h) { return h == '24' ? '24개월' : '일시불'; }
+/** 사이트 구분 정규화 — 'HQ'만 본사몰, 빈값·기타는 뉴쇼핑몰(PHONELY) */
+function site_(v) {
+  return String(v == null ? '' : v).trim().toUpperCase() === 'HQ' ? SITE_HQ : SITE_PHONELY;
+}
+/** 본사몰 수령 방법 정규화 — 퀵/택배 두 값만 인정, 그 밖은 '' (검증 실패) */
+function deliv_(v) {
+  var s = String(v == null ? '' : v).trim();
+  if (/퀵|quick/i.test(s)) return DELIV_QUICK;
+  if (/택배|parcel/i.test(s)) return DELIV_PARCEL;
+  return '';
+}
 
 /** 관리자 입력용 텍스트: 제어문자 제거, 수식 삽입(= + - @) 방지, 길이 제한 */
 function tx_(v, m) {
@@ -261,20 +279,21 @@ function guard_(p) {
 /* ============================================================
  * 주문 접수 (기존 고객용 — 응답 구조 유지)
  * ============================================================ */
-function mk_(s, nw) {
+function mk_(s, nw, pf) {
   var y = Utilities.formatDate(nw, 'Asia/Seoul', 'yyyyMMdd'), L = s.getLastRow(), x = {}, i, a;
   if (L > 1) {
     a = s.getRange(2, 2, L - 1, 1).getValues();
     for (i = 0; i < a.length; i++) x[String(a[i][0])] = 1;
   }
+  var pre = pf || 'MP';
   var al = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', t, n, k;
   for (t = 0; t < 40; t++) {
     n = '';
     for (k = 0; k < 4; k++) n += al.charAt(Math.floor(Math.random() * al.length));
-    n = 'MP' + y + '-' + n;
+    n = pre + y + '-' + n;
     if (!x[n]) return n;
   }
-  return 'MP' + y + '-' + String(Date.now()).slice(-4);
+  return pre + y + '-' + String(Date.now()).slice(-4);
 }
 
 function crt_(p) {
@@ -336,20 +355,31 @@ function srCrt_(p) {
   var d;
   try { d = p.data ? JSON.parse(p.data) : p; } catch (e) { return {ok: false, error: '요청 형식이 올바르지 않습니다'}; }
   d = d || {};
-  var md = cl_(d.model, 80), tl = cl_(d.tel, 10).toUpperCase(), od = cl_(d.order, 10).toUpperCase(),
+  var site = site_(d.site || d.siteCode), isHQ = site === SITE_HQ,
+      md = cl_(d.model, 80), tl = cl_(d.tel, 10).toUpperCase(), od = cl_(d.order, 10).toUpperCase(),
       br = cl_(d.branch || d.branchName, 40);
   if (!md) return {ok: false, error: '상품 정보가 없습니다'};
   if (['SKT', 'KT', 'LGU'].indexOf(tl) < 0) return {ok: false, error: '통신사를 확인해 주세요'};
   if (['NEW', 'PORT', 'UPGRADE'].indexOf(od) < 0) return {ok: false, error: '가입유형을 확인해 주세요'};
-  if (!br) return {ok: false, error: '방문할 매장을 확인해 주세요'};
+
+  /* 본사몰(HQ)은 매장(branch) 대신 수령 방법(delivery_method)만 필수 — 기존 포넬리(PHONELY)는 branch 필수 그대로 */
+  var deliv = '';
+  if (isHQ) {
+    deliv = deliv_(d.delivery_method || d.deliveryMethod || d.delivery || d.deliveryCode || d.delivery_code);
+    if (!deliv) return {ok: false, error: '수령 방법을 확인해 주세요'};
+  } else if (!br) {
+    return {ok: false, error: '방문할 매장을 확인해 주세요'};
+  }
 
   var cap = cl_(d.cap, 12), color = cl_(d.color, 30), plan = cl_(d.plan, 60),
       disc = dl_(d.disc), halbu = hl_(d.halbu),
       gp = nm_(d.gp), pp = nm_(d.pp), devicePay = nm_(d.devicePay), planPrice = nm_(d.planPrice), monthly = nm_(d.monthly);
 
   var cs = CacheService.getScriptCache();
-  /* 같은 조건·매장을 짧은 시간에 두 번 누르면 같은 접수번호를 돌려준다 */
-  var sig = hs_([br, md, tl, od, cap, color, plan, disc, halbu, devicePay, monthly].join('|')), dk = 's:' + sig;
+  /* 같은 조건을 짧은 시간에 두 번 누르면 같은 접수번호를 돌려준다
+     (포넬리는 기존과 똑같이 [매장, 모델…] 서명, 본사몰은 [사이트, 수령방법, 모델…] 서명) */
+  var sigBase = (isHQ ? [site, deliv] : [br]).concat([md, tl, od, cap, color, plan, disc, halbu, devicePay, monthly]).join('|');
+  var sig = hs_(sigBase), dk = 's:' + sig;
   var dup = cs.get(dk);
   if (dup) return {ok: true, no: dup, at: cs.get('sa:' + dup) || '', dup: true};
 
@@ -357,17 +387,27 @@ function srCrt_(p) {
   if (Number(cs.get(rk) || 0) >= 120) return {ok: false, error: '접수가 잠시 몰렸습니다. 잠시 후 다시 시도하시거나 010-9977-0049으로 연락 주세요'};
   cs.put(rk, String(Number(cs.get(rk) || 0) + 1), 600);
 
-  var s = sh_(), nw = new Date(), ts = Utilities.formatDate(nw, 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss'),
-      no = mk_(s, nw);
+  var s = sh_();
+  ensureCols_(s);  /* 26~32번 확장 헤더(사이트·수령방법 포함) 확보 */
+  var nw = new Date(), ts = Utilities.formatDate(nw, 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss'),
+      no = mk_(s, nw, isHQ ? 'HQ-' : 'MP');
 
   s.appendRow([ts, no, '접수 완료', '', '', '', '', tl, md, cap, color, ol_(od),
-    plan, planPrice, disc, halbu, gp, pp, devicePay, monthly, '매장 등록', br, '',
-    cl_(d.ref, 100), cl_(d.devId, 20) + '/' + cl_(d.modelId, 40), '', '', '', '', KIND_STORE]);
+    plan, planPrice, disc, halbu, gp, pp, devicePay, monthly,
+    isHQ ? deliv : '매장 등록',
+    isHQ ? '' : br,
+    '',
+    cl_(d.ref, 100), cl_(d.devId, 20) + '/' + cl_(d.modelId, 40),
+    '', '', '', '',
+    isHQ ? KIND_HQ : KIND_STORE,
+    site,
+    isHQ ? deliv : '']);
 
   var at = Utilities.formatDate(nw, 'Asia/Seoul', 'MM.dd HH:mm');
   cs.put(dk, no, 60); cs.put('sa:' + no, at, 21600);
   try { s.getRange(s.getLastRow(), 1, 1, HD.length).setBackground('#fff7e6'); } catch (e) {}
-  return {ok: true, no: no, at: Utilities.formatDate(nw, 'Asia/Seoul', 'yyyy.MM.dd HH:mm')};
+  return {ok: true, no: no, at: Utilities.formatDate(nw, 'Asia/Seoul', 'yyyy.MM.dd HH:mm'),
+          site: site, delivery_method: isHQ ? deliv : ''};
 }
 
 /* ============================================================
@@ -375,8 +415,10 @@ function srCrt_(p) {
  * ============================================================ */
 function trk_(p) {
   var no = String(p.no || '').trim().toUpperCase(), ph = dg_(p.phone || '');
-  if (!/^MP[0-9]{8}-[A-Z0-9]{4}$/.test(no)) return {ok: false, code: 'format', error: '주문번호를 확인해 주세요'};
-  if (ph.length < 4) return {ok: false, code: 'need_phone', error: '연락처 뒤 4자리를 입력해 주세요'};
+  var isHQNo = /^HQ-[0-9]{8}-[A-Z0-9]{4}$/.test(no);
+  if (!isHQNo && !/^MP[0-9]{8}-[A-Z0-9]{4}$/.test(no)) return {ok: false, code: 'format', error: '주문번호를 확인해 주세요'};
+  /* 본사몰(HQ-) 신청은 개인정보를 받지 않으므로 신청번호만으로 조회한다 (저장된 개인정보 자체가 없음) */
+  if (!isHQNo && ph.length < 4) return {ok: false, code: 'need_phone', error: '연락처 뒤 4자리를 입력해 주세요'};
 
   var cs = CacheService.getScriptCache(), k = 't:' + no;
   if (Number(cs.get(k) || 0) >= 40) return {ok: false, code: 'slow', error: '잠시 후 다시 시도해 주세요'};
@@ -384,10 +426,11 @@ function trk_(p) {
 
   var s = sh_(), L = s.getLastRow();
   if (L < 2) return {ok: false, code: 'none', error: '주문을 찾을 수 없습니다'};
-  var rs = s.getRange(2, 1, L - 1, HD.length).getValues(), f = null, i;
+  var nc = Math.min(s.getMaxColumns(), HD.length + XH.length);
+  var rs = s.getRange(2, 1, L - 1, nc).getValues(), f = null, i;
   for (i = rs.length - 1; i >= 0; i--) { if (String(rs[i][1]).toUpperCase() == no) { f = rs[i]; break; } }
   if (!f) return {ok: false, code: 'none', error: '주문을 찾을 수 없습니다'};
-  if (dg_(f[5]).slice(-4) != ph.slice(-4)) return {ok: false, code: 'mismatch', error: '주문번호와 연락처가 맞지 않습니다'};
+  if (!isHQNo && dg_(f[5]).slice(-4) != ph.slice(-4)) return {ok: false, code: 'mismatch', error: '주문번호와 연락처가 맞지 않습니다'};
 
   var st = String(f[2] || '접수 완료'),
       ix = {'접수 완료': 0, '상담 중': 1, '개통 진행': 2, '발송 완료': 3, '개통 완료': 3, '취소': -1}[st];
@@ -396,7 +439,8 @@ function trk_(p) {
     no: f[1], status: st, statusAt: fd_(f[3]), at: fd_(f[0]), name: ms_(f[4]), tel: f[7], model: f[8],
     cap: f[9], color: f[10], order: f[11], plan: f[12], planPrice: Number(f[13]) || 0,
     devicePay: Number(f[18]) || 0, monthly: Number(f[19]) || 0, disc: f[14], halbu: f[15],
-    receipt: f[20], branch: f[21], step: ix, cancel: st == '취소'}};
+    receipt: f[20], branch: f[21], step: ix, cancel: st == '취소',
+    site: site_(f[XC_SITE - 1]), delivery_method: String(f[XC_DELIV - 1] == null ? '' : f[XC_DELIV - 1])}};
 }
 
 /* ============================================================
@@ -404,6 +448,7 @@ function trk_(p) {
  * ============================================================ */
 function row_(r, idx) {
   var code = String(r[7] == null ? '' : r[7]), st = String(r[2] == null ? '' : r[2]);
+  var site = site_(r[XC_SITE - 1]);
   return {
     row: idx,
     no: String(r[1] == null ? '' : r[1]),
@@ -441,7 +486,10 @@ function row_(r, idx) {
     contactLog: String(r[27] == null ? '' : r[27]),
     updatedAt: fd_(r[28]),
     kind: String(r[29] == null ? '' : r[29]),
-    isStore: String(r[29] == null ? '' : r[29]) === KIND_STORE
+    isStore: String(r[29] == null ? '' : r[29]) === KIND_STORE,
+    site: site,
+    isHQ: site === SITE_HQ,
+    delivery_method: String(r[XC_DELIV - 1] == null ? '' : r[XC_DELIV - 1])
   };
 }
 
@@ -501,6 +549,8 @@ function lst_(p) {
   var onm = String(p.order || '');
   var stf = String(p.status || '');
   var brf = String(p.branch || '');
+  var sitef = String(p.site || '').trim().toUpperCase();
+  if (sitef === 'ALL') sitef = '';
   var q = String(p.q || '').trim().toLowerCase(), qd = dg_(p.q || '');
   var f = list.filter(function (o) {
     if (from && o.date < from) return false;
@@ -508,6 +558,7 @@ function lst_(p) {
     if (tel && tel !== 'ALL' && o.telCode.toUpperCase() !== tel && o.tel.toUpperCase() !== tel) return false;
     if (onm && onm !== 'ALL' && o.order !== onm) return false;
     if (brf && brf !== 'ALL' && o.branch !== brf) return false;
+    if (sitef && o.site !== sitef) return false;
     if (stf && stf !== 'ALL') { if (o.statusGroup !== stf && o.status !== stf) return false; }
     if (q) {
       var hit = o.no.toLowerCase().indexOf(q) >= 0 || o.name.toLowerCase().indexOf(q) >= 0 ||
@@ -653,6 +704,19 @@ function qsh_(mk) {
   return s || null;
 }
 
+/** 14번 '사이트' 컬럼 확보 (기존 13컬럼 시트는 뒤에 1열만 추가) */
+function qEnsureCols_(s) {
+  var need = QH.length;
+  try {
+    if (s.getMaxColumns() < need) s.insertColumnsAfter(s.getMaxColumns(), need - s.getMaxColumns());
+  } catch (e) {}
+  try {
+    if (String(s.getRange(1, QC_SITE).getValue() || '') !== QH[QC_SITE - 1]) {
+      s.getRange(1, QC_SITE).setValue(QH[QC_SITE - 1]).setFontWeight('bold').setBackground('#111').setFontColor('#fff');
+    }
+  } catch (e) {}
+}
+
 /** 문의번호 만들기 — Q + 접수일(8) + '-' + 4자리 */
 function qid_(s, now) {
   var y = Utilities.formatDate(now, 'Asia/Seoul', 'yyyyMMdd'), L = s.getLastRow(), x = {}, i, a;
@@ -701,6 +765,7 @@ function crmInit() {
 
   /* 1:1 문의 시트 */
   var q = qsh_(true);
+  if (q) qEnsureCols_(q);
 
   /* 비어 있는 기본 시트 정리 */
   var sheets = ss.getSheets();
@@ -723,7 +788,8 @@ function crmInit() {
  * ============================================================ */function qnaCrt_(p) {
   var d = p.data ? JSON.parse(p.data) : p,
       nm = cl_(d.name, 30), ph = dg_(d.phone), tx = tx_(d.text || d.content || d.q, 2000),
-      sc = d.secret === true || d.secret === 'true' || d.secret === '1' || d.secret === 'Y';
+      sc = d.secret === true || d.secret === 'true' || d.secret === '1' || d.secret === 'Y',
+      site = site_(d.site || d.siteCode);
   if (nm.length < 2) return {ok: false, error: '이름을 확인해 주세요'};
   if (!/^01[016789][0-9]{7,8}$/.test(ph)) return {ok: false, error: '연락처를 확인해 주세요'};
   if (tx.length < 5) return {ok: false, error: '문의 내용을 5자 이상 적어 주세요'};
@@ -734,11 +800,12 @@ function crmInit() {
 
   var s = qsh_(true);
   if (!s) return {ok: false, error: '문의 시트를 열 수 없습니다. 잠시 후 다시 시도해 주세요'};
+  qEnsureCols_(s);
 
   var now = new Date(), ts = Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss'), id = qid_(s, now);
-  s.appendRow([ts, id, '답변대기', '', nm, ph, tx, sc ? '비밀' : '공개', '', '', '', '', '']);
+  s.appendRow([ts, id, '답변대기', '', nm, ph, tx, sc ? '비밀' : '공개', '', '', '', '', '', site]);
   try { s.getRange(s.getLastRow(), 1, 1, QH.length).setBackground('#fff7e6'); } catch (e) {}
-  return {ok: true, id: id, at: Utilities.formatDate(now, 'Asia/Seoul', 'yyyy.MM.dd HH:mm')};
+  return {ok: true, id: id, at: Utilities.formatDate(now, 'Asia/Seoul', 'yyyy.MM.dd HH:mm'), site: site};
 }
 
 /* ============================================================
@@ -753,14 +820,16 @@ function qnaTrk_(p) {
   if (!s) return {ok: false, code: 'none', error: '문의를 찾을 수 없습니다'};
   var L = s.getLastRow();
   if (L < 2) return {ok: false, code: 'none', error: '문의를 찾을 수 없습니다'};
-  var rs = s.getRange(2, 1, L - 1, QH.length).getValues(), f = null, i;
+  var qnc = Math.min(s.getMaxColumns(), QH.length);
+  var rs = s.getRange(2, 1, L - 1, qnc).getValues(), f = null, i;
   for (i = rs.length - 1; i >= 0; i--) { if (String(rs[i][QC_NO - 1]).toUpperCase() === id) { f = rs[i]; break; } }
   if (!f) return {ok: false, code: 'none', error: '문의를 찾을 수 없습니다'};
   if (dg_(f[QC_TEL - 1]).slice(-4) !== ph.slice(-4)) return {ok: false, code: 'mismatch', error: '문의번호와 연락처가 맞지 않습니다'};
   return {ok: true, inq: {
     id: f[QC_NO - 1], at: fd_(f[0]), status: String(f[QC_ST - 1] || '답변대기'),
     name: ms_(f[QC_NAME - 1]), text: String(f[QC_TEXT - 1] || ''), secret: String(f[QC_SECRET - 1] || '') === '비밀',
-    answer: String(f[QC_ANS - 1] || ''), answerAt: fd_(f[QC_ANSAT - 1])}};
+    answer: String(f[QC_ANS - 1] || ''), answerAt: fd_(f[QC_ANSAT - 1]),
+    site: site_(f[QC_SITE - 1])}};
 }
 
 /* ============================================================
@@ -784,14 +853,15 @@ function qrow_(r, idx) {
     answerAt: fd_(r[QC_ANSAT - 1]),
     answerBy: String(r[QC_BY - 1] == null ? '' : r[QC_BY - 1]),
     memo: String(r[QC_MEMO - 1] == null ? '' : r[QC_MEMO - 1]),
-    updatedAt: fd_(r[QC_UPD - 1])
+    updatedAt: fd_(r[QC_UPD - 1]),
+    site: site_(r[QC_SITE - 1])
   };
 }
 
 function qall_(s) {
   var L = s.getLastRow(), list = [], rs, i;
   if (L < 2) return list;
-  rs = s.getRange(2, 1, L - 1, QH.length).getValues();
+  rs = s.getRange(2, 1, L - 1, Math.min(s.getMaxColumns(), QH.length)).getValues();
   for (i = 0; i < rs.length; i++) {
     if (String(rs[i][QC_NO - 1] || '') === '') continue;
     list.push(qrow_(rs[i], i + 2));
@@ -827,11 +897,14 @@ function qnaLst_(p) {
   });
 
   var from = dstr_(p.from || ''), to = dstr_(p.to || ''), stf = String(p.status || '');
+  var sitef = String(p.site || '').trim().toUpperCase();
+  if (sitef === 'ALL') sitef = '';
   var q = String(p.q || '').trim().toLowerCase(), qd = dg_(p.q || '');
   var f = list.filter(function (o) {
     if (from && o.date < from) return false;
     if (to && o.date > to) return false;
     if (stf && stf !== 'ALL' && o.status !== stf) return false;
+    if (sitef && o.site !== sitef) return false;
     if (q) {
       var hit = o.no.toLowerCase().indexOf(q) >= 0 || o.name.toLowerCase().indexOf(q) >= 0 ||
                 o.text.toLowerCase().indexOf(q) >= 0 || (qd && o.phone.indexOf(qd) >= 0);

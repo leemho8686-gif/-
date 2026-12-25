@@ -45,7 +45,7 @@ function crmSelfCheck() {
 
   var extOk = s.getMaxColumns() >= need && String(hd[HD.length] || '') === XH[0];
   for (i = 1; extOk && i < XH.length; i++) if (String(hd[HD.length + i] || '') !== XH[i]) extOk = false;
-  out.push('CRM 헤더(26~30): ' + (extOk ? '✅' : '⬜ 아직 없음 — list/update 첫 호출 때 자동 생성'));
+  out.push('CRM 헤더(26~' + (HD.length + XH.length) + '): ' + (extOk ? '✅' : '⬜ 아직 없음 — list/update 첫 호출 때 자동 생성'));
 
   try {
     var list = all_(s), z = sum_(list, dstr_(new Date()), Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM'));
@@ -131,7 +131,7 @@ function crmListCheck() {
     out.push('오늘 ' + r.today + ' · 이번 달 ' + r.month);
     out.push('요약: ' + JSON.stringify(r.summary));
     (r.orders || []).slice(0, 5).forEach(function (o) {
-      out.push(' - ' + o.no + ' | ' + o.at + ' | ' + o.status + ' | ' + o.name + ' | ' + o.model + ' | ' + mn_(o.devicePay) + '원');
+      out.push(' - ' + o.no + ' | ' + o.at + ' | ' + o.status + ' | ' + o.site + ' | ' + o.name + ' | ' + o.model + ' | ' + mn_(o.devicePay) + '원');
     });
   }
   Logger.log(out.join('\n'));
@@ -159,6 +159,57 @@ function crmUpdateCheck(orderNo, status) {
       ' | 메모 ' + (r.order.openMemo || '-'));
     out.push('연락이력: ' + (r.order.contactLog || '-'));
   }
+  Logger.log(out.join('\n'));
+  return out.join('\n');
+}
+
+
+/* ============================================================
+ * A안(site:'HQ') 배포 후 점검 — 읽기 전용
+ *   hqSelfCheck()         31~32번 헤더·사이트별 건수·HQ 수령방법 분포 확인
+ *   hqListCheck()         list 의 site/delivery_method 응답 확인 (site 미지정 = 전체)
+ * ============================================================ */
+function hqSelfCheck() {
+  var out = ['=== 본사몰(HQ) 연결 자체 점검 ===', '서버 버전: ' + V];
+  var s = shOpen_();
+  if (!s) {
+    out.push('시트: ❌ 없음 (이름 "' + SN + '")');
+    Logger.log(out.join('\n'));
+    return out.join('\n');
+  }
+  var need = HD.length + XH.length;
+  var nc = s.getMaxColumns(), hd = s.getRange(1, 1, 1, Math.min(nc, need)).getValues()[0];
+  var ok = nc >= need && String(hd[XC_SITE - 1] || '') === XH[XC_SITE - HD.length - 1] &&
+           String(hd[XC_DELIV - 1] || '') === XH[XC_DELIV - HD.length - 1];
+  out.push('확장 헤더 31~32(사이트·수령방법): ' + (ok ? '✅ ' + hd[XC_SITE - 1] + ' / ' + hd[XC_DELIV - 1]
+    : '⬜ 아직 없음 — list/update/storeRegister 첫 호출 때 자동 생성'));
+  var list = all_(s), hq = 0, ph = 0, parcel = 0, quick = 0, i;
+  for (i = 0; i < list.length; i++) {
+    if (list[i].site === SITE_HQ) { hq++; if (list[i].delivery_method === DELIV_QUICK) quick++; else parcel++; }
+    else ph++;
+  }
+  out.push('사이트별: 본사몰(HQ) ' + hq + '건 / 뉴쇼핑몰(PHONELY) ' + ph + '건');
+  out.push('본사몰 수령방법: 택배 ' + parcel + '건 · 서울권 퀵 ' + quick + '건');
+  var q = qsh_(false);
+  if (q) {
+    var ql = qall_(q), qh = 0, qp = 0;
+    for (i = 0; i < ql.length; i++) { if (ql[i].site === SITE_HQ) qh++; else qp++; }
+    out.push('1:1문의 사이트별: 본사몰(HQ) ' + qh + '건 / 뉴쇼핑몰(PHONELY) ' + qp + '건');
+  } else out.push('1:1문의 시트: ⬜ 아직 없음');
+  Logger.log(out.join('\n'));
+  return out.join('\n');
+}
+
+function hqListCheck() {
+  var k = ak_(), out = [];
+  var all = lst_({key: k, limit: 5});
+  var hq = lst_({key: k, limit: 5, site: 'HQ'});
+  var ph = lst_({key: k, limit: 5, site: 'PHONELY'});
+  if (!all.ok || !hq.ok || !ph.ok) { out.push('❌ list 실패: ' + ((all.error || hq.error || ph.error) || '')); Logger.log(out.join('\n')); return out.join('\n'); }
+  out.push('✅ list 전체 ' + all.matched + '건 = HQ ' + hq.matched + '건 + PHONELY ' + ph.matched + '건 (합 ' + (hq.matched + ph.matched) + '건)');
+  (all.orders || []).slice(0, 5).forEach(function (o) {
+    out.push(' - ' + o.no + ' | site=' + o.site + ' | 수령=' + (o.delivery_method || '-') + ' | ' + o.kind + ' | ' + o.status);
+  });
   Logger.log(out.join('\n'));
   return out.join('\n');
 }
